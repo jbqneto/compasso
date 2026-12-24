@@ -16,8 +16,8 @@ function checked(song: Song): Song {
   if (song.notes.length > LIMITS.notes) throw new Error(`A música passa do limite de ${LIMITS.notes} notas.`)
   if (endOf(song.notes) > LIMITS.beats) throw new Error(`A música passa do limite de ${LIMITS.beats} batidas.`)
   for (const n of song.notes) {
-    if (!(n.start >= 0 && n.duration > 0 && n.pitch >= LIMITS.minPitch && n.pitch <= LIMITS.maxPitch))
-      throw new Error(`Nota inválida na batida ${n.start}.`)
+    if (!(n.start >= 0 && n.duration > 0 && Number.isInteger(n.pitch) && n.pitch >= LIMITS.minPitch && n.pitch <= LIMITS.maxPitch))
+      throw new Error(`Nota inválida na batida ${n.start}: fora do alcance ou com quarto de tom.`)
     if (n.chord) parseChord(n.chord)
   }
   return { ...song, title, notes: song.notes.toSorted((a, b) => a.start - b.start || a.pitch - b.pitch) }

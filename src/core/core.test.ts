@@ -4,6 +4,7 @@ import { instruments } from '../instruments'
 import { chordShape } from '../instruments/guitar'
 import { frequency, guitarTone, pianoTone } from '../instruments/synth'
 import { lessons, lessonSong } from '../learn/lessons'
+import { addSong } from './commands'
 import { endOf, parsePitch } from './music'
 import { readMusicXml } from './musicXml'
 import { parseNotation, writeNotation } from './notation'
@@ -122,5 +123,10 @@ describe('MusicXML', () => {
     expect(song.notes.map((n) => [n.pitch, n.start, n.duration, n.chord])).toEqual([
       [60, 0, 1, undefined], [64, 0, 1, undefined], [67, 2, 2, undefined], [69, 0, 3, undefined], [57, 0, 4, 'Am'],
     ])
+  })
+
+  it('recusa quarto de tom em vez de travar a tela', () => {
+    const song = readMusicXml('<score-partwise><part><measure><note><pitch><step>C</step><alter>0.5</alter><octave>4</octave></pitch><duration>1</duration></note></measure></part></score-partwise>', 'piano')
+    expect(() => addSong(song)).toThrow('quarto de tom')
   })
 })

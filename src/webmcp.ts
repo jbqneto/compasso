@@ -55,7 +55,7 @@ export const tools: Tool[] = [
     name: 'ler_musica',
     description: 'Lê a música aberta no editor, na mesma notação usada para escrever. Use para conferir o resultado contra a partitura.',
     inputSchema: { type: 'object', properties: { de: batida('Primeira batida do trecho.'), ate: batida('Batida final, não incluída.') } },
-    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    annotations: { readOnlyHint: true },
     execute: ({ de, ate }) => {
       const song = currentSong()
       const from = optionalNumber(de, 'de', 0)
@@ -157,7 +157,12 @@ export const agentReady = !!document.modelContext
 export async function registerTools() {
   for (const tool of tools) {
     try {
-      await document.modelContext?.registerTool({ ...tool, execute: (input) => explain(tool, input) })
+      await document.modelContext?.registerTool({
+        ...tool,
+        // Toda resposta pode citar títulos e notas vindos de arquivos de terceiros.
+        annotations: { ...tool.annotations, untrustedContentHint: true },
+        execute: (input) => explain(tool, input),
+      })
     } catch (error) {
       console.error(`Falha ao registrar a ferramenta ${tool.name}:`, error)
     }
