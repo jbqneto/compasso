@@ -8,10 +8,10 @@ export interface Target {
   state: 'pending' | 'hit' | 'missed'
 }
 
-export type Quality = 'perfeito' | 'bom'
+export type Quality = 'perfect' | 'good'
 export interface Result { score: number; accuracy: number; stars: number; bestCombo: number; hits: number; total: number; medianDelta: number }
 
-/** Regras do jogo, sem tela nem som. Tempos em segundos. */
+/** Game rules, with no screen or sound. Times in seconds. */
 export class RhythmGame {
   score = 0
   combo = 0
@@ -37,17 +37,17 @@ export class RhythmGame {
       return null
     }
     const delta = time - best.time
-    const quality: Quality = Math.abs(delta) <= this.window * 0.45 ? 'perfeito' : 'bom'
+    const quality: Quality = Math.abs(delta) <= this.window * 0.45 ? 'perfect' : 'good'
     best.state = 'hit'
     this.deltas.push(delta)
     this.combo++
     this.bestCombo = Math.max(this.bestCombo, this.combo)
-    this.score += (quality === 'perfeito' ? 100 : 60) * this.multiplier
+    this.score += (quality === 'perfect' ? 100 : 60) * this.multiplier
     this.energy = Math.min(1, this.energy + 0.04)
     return { target: best, quality }
   }
 
-  /** Marca como perdidas as notas que já passaram da janela. */
+  /** Marks as missed the notes whose window has passed. */
   update(time: number) {
     for (const target of this.targets) {
       if (target.state !== 'pending' || time - target.time <= this.window) continue

@@ -30,7 +30,7 @@ function roomImpulse(ctx: AudioContext): AudioBuffer {
   return buffer
 }
 
-/** Tenta liberar o som. Sem um clique anterior, o navegador deixa a promessa pendente. */
+/** Tries to unlock sound. Without a previous click, the browser leaves the promise pending. */
 export async function unlockAudio(): Promise<boolean> {
   const ctx = audio()
   if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise((done) => setTimeout(done, 300))])
@@ -38,7 +38,7 @@ export async function unlockAudio(): Promise<boolean> {
 }
 
 export const now = () => audio().currentTime
-/** Atraso entre agendar um som e ele sair na caixa. */
+/** Delay between scheduling a sound and hearing it. */
 export const outputDelay = () => audio().outputLatency || audio().baseLatency || 0
 export const pauseAudio = () => audio().suspend()
 export const resumeAudio = () => audio().resume()
@@ -56,7 +56,7 @@ function bufferFor(id: InstrumentId, pitch: number): AudioBuffer {
   return buffer
 }
 
-/** Deixa os sons prontos antes da hora, para a primeira nota não atrasar. */
+/** Gets the sounds ready ahead of time, so the first note is not late. */
 export async function prepare(notes: Pick<Note, 'instrument' | 'pitch' | 'chord'>[]) {
   await recordingsReady()
   for (const { instrument, ...press } of notes)
@@ -76,7 +76,7 @@ export function playPitch(id: InstrumentId, pitch: number, when = now(), duratio
   }
   if (duration !== Infinity) release(when + duration)
   return () => {
-    // Uma nota agendada que ainda não começou é cancelada; as outras abafam.
+    // A scheduled note that has not started is cancelled; the others fade out.
     if (ctx.currentTime < when) source.stop()
     else {
       gain.gain.cancelScheduledValues(ctx.currentTime)
@@ -85,7 +85,7 @@ export function playPitch(id: InstrumentId, pitch: number, when = now(), duratio
   }
 }
 
-/** Toca uma nota ou um acorde, com o jeito de cada instrumento (o violão arpeja de leve). */
+/** Plays a note or a chord the way each instrument does (the guitar strums lightly). */
 export function playNote(note: Pick<Note, 'instrument' | 'pitch' | 'chord'>, when = now(), duration = Infinity, volume = 0.6): Stop {
   const { voicing, strum } = instruments[note.instrument]
   const pitches = voicing(note)
@@ -108,12 +108,12 @@ export function click(when: number, accent: boolean): Stop {
 
 interface Event { time: number; start: () => Stop }
 
-/** Agenda eventos pouco antes da hora, no relógio do áudio, para o ritmo não depender da tela. */
+/** Schedules events shortly ahead on the audio clock, so the rhythm does not depend on the screen. */
 export function schedule(events: Event[]): Stop {
   const queue = events.toSorted((a, b) => a.time - b.time)
   const active: { time: number; stop: Stop }[] = []
   const tick = () => {
-    // 1,2 s à frente: abas em segundo plano só acordam uma vez por segundo.
+    // 1.2 s ahead: background tabs only wake up once per second.
     while (queue.length && queue[0].time < now() + 1.2) {
       const event = queue.shift()!
       active.push({ time: event.time, stop: event.start() })
@@ -141,7 +141,7 @@ export const clickEvents = (from: number, to: number, startAt: number, secondsPe
     return { time, start: () => click(time, beat % beatsPerBar === 0) }
   })
 
-/** Reprodução da música aberta. Só uma toca por vez. */
+/** Playback of the open song. Only one plays at a time. */
 class Player {
   private cancel?: Stop
   private endTimer = 0
@@ -162,7 +162,7 @@ class Player {
     if (!(await unlockAudio())) return false
     const notes = song.notes.filter((n) => n.start >= from)
     await prepare(notes)
-    // Alguém parou ou tocou outra música enquanto os sons carregavam.
+    // Someone stopped or played another song while the sounds were loading.
     if (turn !== this.turn) return true
     this.secondsPerBeat = 60 / song.bpm
     const leadIn = options.openEnd ? song.beatsPerBar * this.secondsPerBeat : 0
@@ -185,7 +185,7 @@ class Player {
     if (this.playing) this.setPlaying(false)
   }
 
-  /** Batida que a pessoa está ouvindo agora. */
+  /** Beat the person is hearing right now. */
   beat = () => (now() - outputDelay() - this.startAt) / this.secondsPerBeat
 
   private setPlaying(playing: boolean) {

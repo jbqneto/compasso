@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { colorOf, isBlack, noteName, parseChord, type Note } from '../core/music'
+import { useMessages } from '../core/store'
 import type { Instrument, Lane, Press, SurfaceProps } from './instrument'
 import { pianoTone } from './synth'
 import { useKeys } from './useKeys'
 
-/** Teclas do computador a partir do Dó: fileira do meio nas brancas, de cima nas pretas. */
+/** Computer keys starting at C: home row for the white keys, top row for the black ones. */
 const KEYS: [string, string][] = [
   ['KeyA', 'A'], ['KeyW', 'W'], ['KeyS', 'S'], ['KeyE', 'E'], ['KeyD', 'D'], ['KeyF', 'F'], ['KeyT', 'T'], ['KeyG', 'G'], ['KeyY', 'Y'],
-  ['KeyH', 'H'], ['KeyU', 'U'], ['KeyJ', 'J'], ['KeyK', 'K'], ['KeyO', 'O'], ['KeyL', 'L'], ['KeyP', 'P'], ['Semicolon', 'Ç'],
+  ['KeyH', 'H'], ['KeyU', 'U'], ['KeyJ', 'J'], ['KeyK', 'K'], ['KeyO', 'O'], ['KeyL', 'L'], ['KeyP', 'P'], ['Semicolon', '; Ç'],
 ]
 const FIRST = 60
 const LAST = FIRST + KEYS.length - 1
@@ -19,7 +20,7 @@ function voicing({ pitch, chord }: Press): number[] {
   return [36 + bass, ...classes.map((c) => 48 + c)].sort((a, b) => a - b)
 }
 
-/** Leva a nota, por oitavas, para dentro das teclas disponíveis. */
+/** Moves the note, by octaves, into the available keys. */
 function fold(pitch: number): number {
   while (pitch < FIRST) pitch += 12
   while (pitch > LAST) pitch -= 12
@@ -45,7 +46,8 @@ function arrange(notes: Note[]) {
   return { lanes, placed }
 }
 
-function PianoSurface({ notation, onPlay, onRelease, sounding, mark }: SurfaceProps) {
+function PianoSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProps) {
+  const m = useMessages().piano
   const [pressed, setPressed] = useState<ReadonlySet<number>>(new Set())
   const [octave, setOctave] = useState(0)
   const press = (pitch: number) => {
@@ -78,7 +80,7 @@ function PianoSurface({ notation, onPlay, onRelease, sounding, mark }: SurfacePr
   )
 
   const target = mark ? voicing(mark.press) : []
-  // Em tela estreita o teclado não cabe inteiro: acompanha a tecla pedida ou a oitava escolhida.
+  // On narrow screens the keyboard does not fit: follow the requested key or the chosen octave.
   const keyboard = useRef<HTMLDivElement>(null)
   const center = target[0] ?? FIRST + octave * 12 + 5
   useEffect(() => {
@@ -89,7 +91,7 @@ function PianoSurface({ notation, onPlay, onRelease, sounding, mark }: SurfacePr
 
   return (
     <div className="piano-wrap">
-      <div className="piano" ref={keyboard} role="group" aria-label="Teclado do piano">
+      <div className="piano" ref={keyboard} role="group" aria-label={m.label}>
         {range(48, 84).map((pitch) => {
           const key = KEYS[pitch - FIRST - octave * 12]
           return (
@@ -99,7 +101,7 @@ function PianoSurface({ notation, onPlay, onRelease, sounding, mark }: SurfacePr
               data-on={pressed.has(pitch) || sounding?.has(pitch) || undefined}
               data-mark={target.includes(pitch) ? mark?.kind : undefined}
               style={{ '--note': colorOf(pitch) } as React.CSSProperties}
-              aria-label={`${noteName(pitch, notation)} ${Math.floor(pitch / 12) - 1}`}
+              aria-label={`${noteName(pitch, names)} ${Math.floor(pitch / 12) - 1}`}
               onPointerDown={(e) => {
                 e.currentTarget.releasePointerCapture(e.pointerId)
                 press(pitch)
@@ -111,22 +113,22 @@ function PianoSurface({ notation, onPlay, onRelease, sounding, mark }: SurfacePr
               onKeyDown={(e) => e.key === 'Enter' && !e.repeat && press(pitch)}
               onKeyUp={(e) => e.key === 'Enter' && release(pitch)}
             >
-              <span className="key-name">{noteName(pitch, notation)}</span>
+              <span className="key-name">{noteName(pitch, names)}</span>
               {key && <kbd>{key[1]}</kbd>}
             </button>
           )
         })}
       </div>
       <p className="hint">
-        <button className="link" onClick={() => changeOctave(octave - 1)} disabled={octave === -1}><kbd>Z</kbd> oitava abaixo</button>
-        <button className="link" onClick={() => changeOctave(octave + 1)} disabled={octave === 1}><kbd>X</kbd> oitava acima</button>
+        <button className="link" onClick={() => changeOctave(octave - 1)} disabled={octave === -1}><kbd>Z</kbd> {m.down}</button>
+        <button className="link" onClick={() => changeOctave(octave + 1)} disabled={octave === 1}><kbd>X</kbd> {m.up}</button>
       </p>
     </div>
   )
 }
 
 export const piano: Instrument = {
-  id: 'piano', name: 'Piano', release: 0.09, strum: 0, synthesize: pianoTone,
+  id: 'piano', release: 0.09, strum: 0, synthesize: pianoTone,
   recordings: ['A1', 'D#2', 'A2', 'C3', 'D#3', 'A3', 'C4', 'D#4', 'F#4', 'A4', 'C5', 'D#5', 'A5', 'D#6', 'A6'],
   voicing, arrange, Surface: PianoSurface,
 }

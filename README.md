@@ -1,53 +1,68 @@
 # Compasso
 
-Aprender e criar música no navegador, com piano e violão. 
+Learn and create music in the browser, with piano and guitar. The interface is available in English and Brazilian Portuguese.
+
+**Live site:** https://jbqneto.github.io/compasso/
 
 ```bash
 npm install
-npm run dev      # abre em http://localhost:5173
+npm run dev      # opens at http://localhost:5173
 npm test
 npm run build
 ```
 
-## Como está organizado
+Every push to `main` runs the tests and publishes the site to GitHub Pages (`.github/workflows/deploy.yml`).
 
-- `src/core/commands.ts`: o contrato. Todo comando que muda uma música passa por aqui, com a validação. A tela e o agente só chamam estes comandos.
-- `src/webmcp.ts`: apresenta os comandos como ferramentas WebMCP.
-- `src/instruments/`: `Instrument` é a única abstração; piano e violão a implementam.
-- `src/learn/` e `src/create/`: os dois modos.
+## How it is organized
 
-## Notação
+- `src/core/commands.ts`: the contract. Every command that changes a song goes through here, with its validation. The screen and the agent only call these commands.
+- `src/webmcp.ts`: exposes the commands as WebMCP tools.
+- `src/instruments/`: `Instrument` is the only abstraction; piano and guitar implement it.
+- `src/learn/` and `src/create/`: the two modes.
+- `src/i18n/`: interface text. `en.ts` is the source and TypeScript requires `ptBR.ts` to have the same keys. Errors reach the agent in English and the screen in the chosen language.
 
-A mesma para o agente, para as lições e para os arquivos `.json`. Duração em batidas; sem duração vale 1.
+## Notation
 
-| Texto | Significado |
+The same one for the agent, the lessons and the `.json` files. Durations are in beats; without one it is 1.
+
+| Text | Meaning |
 |---|---|
-| `C4:1.5` | Dó central por uma batida e meia (`F#3`, `Bb4`) |
-| `C4+E4+G4:2` | notas juntas |
-| `[Am]:4` | acorde por cifra |
-| `-:1` | pausa |
-| `@16` | pula para a batida 16 |
-| <code>&#124;</code> | barra de compasso, só para leitura |
+| `C4:1.5` | middle C for a beat and a half (`F#3`, `Bb4`) |
+| `C4+E4+G4:2` | notes together |
+| `[Am]:4` | chord symbol |
+| `-:1` | rest |
+| `@16` | jumps to beat 16 |
+| <code>&#124;</code> | bar line, for reading only |
 
-## Compor com um agente (WebMCP)
+A song file:
 
-O WebMCP ainda é experimental. É preciso um Chrome recente com `chrome://flags/#enable-webmcp-testing` ligado. O painel "Compor com um agente", no modo Criar, mostra se a página conseguiu registrar as ferramentas.
+```json
+{
+  "title": "Two bars",
+  "bpm": 90,
+  "beats_per_bar": 4,
+  "parts": [
+    { "instrument": "piano", "notes": "E4 D4 C4:2 | G4:4" },
+    { "instrument": "guitar", "notes": "[C]:4 [G]:4" }
+  ]
+}
+```
 
-Para o Claude Code usar a página, configure o `chrome-devtools-mcp` com `--categoryExperimentalWebmcp=true`, abra o Compasso no Chrome que ele controla e peça, por exemplo: "leia esta partitura em PDF e crie a música no Compasso, no violão". O agente lê o PDF; o site recebe só as notas.
+## Composing with an agent (WebMCP)
 
-## Exemplo
+WebMCP is still experimental. It needs a recent Chrome with `chrome://flags/#enable-webmcp-testing` turned on. The "Compose with an agent" panel, in Create mode, shows whether the page managed to register the tools.
 
-`exemplos/salve-regina.json` abre pelo botão de importar do modo Criar. O arquivo fica só neste computador, fora do git. O arranjo é © 2020 Fundación Canto Católico (arr. JP Rojas): uso pessoal, não publique sem autorização.
+For Claude Code to use the page, set up `chrome-devtools-mcp` with `--categoryExperimentalWebmcp=true`, open Compasso in the Chrome it controls and ask, for example: "read this PDF score and create the song in Compasso, on the guitar". The agent reads the PDF; the site only receives the notes. This path has not been tested end to end yet.
 
-## Gravações
+## Recordings
 
-- Piano: Salamander Grand Piano, de Alexander Holm, CC BY 3.0, em MP3 do repositório `Tonejs/audio`.
-- Violão: ClassicalGuitar-multisampled, de quartertone (Freesound), CC BY 4.0, em MP3 do repositório `nbrosowsky/tonejs-instruments`. O arquivo que lá se chama `D5` soa Ré♯ e aqui é `Ds5`.
+- Piano: Salamander Grand Piano, by Alexander Holm, CC BY 3.0, as MP3 from the `Tonejs/audio` repository.
+- Guitar: ClassicalGuitar-multisampled, by quartertone (Freesound), CC BY 4.0, as MP3 from the `nbrosowsky/tonejs-instruments` repository. The file called `D5` there sounds as D♯ and is `Ds5` here.
 
-O site corta o silêncio inicial e iguala o volume. Os créditos no rodapé são exigência da licença. Se as gravações não carregarem, o som sintetizado assume.
+The site trims the leading silence and evens out the volume. The credits in the footer are required by the licenses. If the recordings do not load, a synthesized sound takes over.
 
-## Limites conhecidos
+## Known limits
 
-- São 15 gravações por instrumento, em uma só intensidade; as outras notas saem da gravação mais próxima.
-- MusicXML: repetições tocam uma vez e `.mxl` compactado não abre.
-- Não há entrada MIDI nem microfone.
+- There are 15 recordings per instrument, at a single intensity; the other notes come from the nearest recording.
+- MusicXML: repeats play once and compressed `.mxl` files do not open.
+- There is no MIDI or microphone input.

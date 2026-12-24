@@ -1,3 +1,4 @@
+import { AppError } from '../i18n/messages'
 import { createSong, LIMITS, newId, parseChord, type InstrumentId, type Note, type Song } from './music'
 
 const SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
@@ -10,11 +11,11 @@ const KINDS: Record<string, string> = {
 const num = (el: Element, selector: string, fallback = 0) => Number(el.querySelector(selector)?.textContent ?? fallback)
 const accidental = (alter: number) => (alter > 0 ? '#' : alter < 0 ? 'b' : '')
 
-/** shortcut: repetições (ritornelos) tocam uma vez só; expandir quando uma partitura real precisar. */
-export function readMusicXml(xml: string, instrument: InstrumentId): Song {
+/** shortcut: repeats play only once, expand them when a real score needs it. */
+export function readMusicXml(xml: string, instrument: InstrumentId, untitled: string): Song {
   const doc = new DOMParser().parseFromString(xml, 'application/xml')
   if (doc.querySelector('parsererror') || !doc.querySelector('score-partwise'))
-    throw new Error('Este arquivo não é um MusicXML válido (score-partwise).')
+    throw new AppError((m) => m.errors.musicXml)
 
   const notes: Note[] = []
   let bpm = 0
@@ -68,8 +69,8 @@ export function readMusicXml(xml: string, instrument: InstrumentId): Song {
   }
 
   const playable = notes.filter((n) => n.duration > 0 && n.pitch >= LIMITS.minPitch && n.pitch <= LIMITS.maxPitch)
-  if (!playable.length) throw new Error('Não encontrei notas neste arquivo.')
-  const title = doc.querySelector('work-title, movement-title')?.textContent?.trim() || 'Partitura importada'
+  if (!playable.length) throw new AppError((m) => m.errors.emptyScore)
+  const title = doc.querySelector('work-title, movement-title')?.textContent?.trim() || untitled
   const tempo = Math.min(LIMITS.maxBpm, Math.max(LIMITS.minBpm, Math.round(bpm || 90)))
   return createSong(title, playable, tempo, Math.max(1, beatsPerBar || 4))
 }

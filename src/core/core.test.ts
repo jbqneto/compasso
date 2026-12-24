@@ -11,41 +11,43 @@ import { parseNotation, writeNotation } from './notation'
 import { RhythmGame, type Target } from './rhythmGame'
 import { nearest } from './recordings'
 import { readSongFile, writeSongFile } from './songFile'
+import { fromV1 } from './store'
+import { errorText, messages } from '../i18n/messages'
 
 const target = (time: number, lane = 0): Target => ({ time, lane, duration: 0.5, label: '', color: '', pitches: [60], state: 'pending' })
 
-describe('notação', () => {
-  it('lê notas, pausas, acordes e saltos', () => {
+describe('notation', () => {
+  it('reads notes, rests, chords and jumps', () => {
     const notes = parseNotation('C4 -:0.5 E4+G4:2 | [Am/G]:4 @0 Bb3:.5', 'piano')
     expect(notes.map((n) => [n.pitch, n.start, n.duration, n.chord])).toEqual([
       [60, 0, 1, undefined], [64, 1.5, 2, undefined], [67, 1.5, 2, undefined], [55, 3.5, 4, 'Am/G'], [58, 0, 0.5, undefined],
     ])
   })
-  it('devolve a mesma música depois de escrever e ler', () => {
+  it('returns the same song after writing and reading', () => {
     const text = 'C4:1 E4+G4:2 [Am]:4 @1 F#3:0.25'
-    const plain = (t: string) => parseNotation(t, 'violao').map(({ id: _id, ...n }) => n).sort((a, b) => a.start - b.start || a.pitch - b.pitch)
-    expect(plain(writeNotation(parseNotation(text, 'violao')))).toEqual(plain(text))
+    const plain = (t: string) => parseNotation(t, 'guitar').map(({ id: _id, ...n }) => n).sort((a, b) => a.start - b.start || a.pitch - b.pitch)
+    expect(plain(writeNotation(parseNotation(text, 'guitar')))).toEqual(plain(text))
   })
-  it('diz qual item está errado', () => {
-    expect(() => parseNotation('C4 D4 H4:1', 'piano')).toThrow(/Item 3 \("H4:1"\), na batida 2/)
-    expect(() => parseNotation('C4:abc', 'piano')).toThrow(/Número inválido/)
-    expect(() => parseNotation('[Xm]', 'piano')).toThrow(/Acorde inválido/)
+  it('tells which item is wrong', () => {
+    expect(() => parseNotation('C4 D4 H4:1', 'piano')).toThrow(/Item 3 \("H4:1"\), at beat 2/)
+    expect(() => parseNotation('C4:abc', 'piano')).toThrow(/Invalid number/)
+    expect(() => parseNotation('[Xm]', 'piano')).toThrow(/Invalid chord/)
   })
-  it('recusa argumentos malformados do agente', () => {
-    expect(() => readSongFile({ titulo: 'x', bpm: 90, partes: [{ instrumento: 'flauta', notas: 'C4' }] })).toThrow(/instrumento/)
-    expect(() => readSongFile({ titulo: 'x', bpm: 90, partes: [] })).toThrow(/partes/)
-    expect(writeSongFile(readSongFile({ titulo: 'x', bpm: 90, partes: [{ instrumento: 'piano', notas: 'C4:1' }] })).partes[0].notas).toBe('C4:1')
+  it('refuses malformed arguments from the agent', () => {
+    expect(() => readSongFile({ title: 'x', bpm: 90, parts: [{ instrument: 'flute', notes: 'C4' }] })).toThrow(/instrument/)
+    expect(() => readSongFile({ title: 'x', bpm: 90, parts: [] })).toThrow(/parts/)
+    expect(writeSongFile(readSongFile({ title: 'x', bpm: 90, parts: [{ instrument: 'piano', notes: 'C4:1' }] })).parts[0].notes).toBe('C4:1')
   })
 })
 
-describe('jogo de ritmo', () => {
-  it('acerta a nota mais próxima e ignora a já tocada', () => {
+describe('rhythm game', () => {
+  it('hits the nearest note and ignores one already played', () => {
     const game = new RhythmGame([target(1), target(1.2)], 0.15)
     expect(game.press(0, 1.18)?.target.time).toBe(1.2)
     expect(game.press(0, 1.05)?.target.time).toBe(1)
     expect(game.press(0, 1.05)).toBeNull()
   })
-  it('multiplica a cada dez acertos e zera ao perder', () => {
+  it('multiplies every ten hits and resets on a miss', () => {
     const game = new RhythmGame(Array.from({ length: 12 }, (_, i) => target(i)), 0.1)
     for (let i = 0; i < 11; i++) game.press(0, i)
     expect(game.multiplier).toBe(2)
@@ -55,19 +57,19 @@ describe('jogo de ritmo', () => {
   })
 })
 
-describe('instrumentos', () => {
-  it('monta os acordes abertos conhecidos', () => {
+describe('instruments', () => {
+  it('builds the well known open chords', () => {
     const shape = (c: string) => chordShape(c).map((f) => f ?? 'x').join('')
     expect(['C', 'D', 'Dm', 'E', 'Em', 'F', 'G', 'A', 'Am', 'Bm', 'C/E'].map(shape)).toEqual([
       'x32010', 'xx0232', 'xx0231', '022100', '022000', '133211', '320003', 'x02220', 'x02210', 'x24432', '032010',
     ])
   })
-  it.each([['piano', pianoTone], ['violão', guitarTone]] as const)('%s soa afinado', (_name, tone) => {
+  it.each([['piano', pianoTone], ['guitar', guitarTone]] as const)('%s sounds in tune', (_name, tone) => {
     for (const pitch of [40, 52, 64, 76]) {
       const rate = 48000
       const wave = tone(pitch, rate).slice(rate * 0.2, rate * 0.5)
       const period = rate / frequency(pitch)
-      // Várias voltas da onda somam o erro e deixam a medida precisa.
+      // Several wave cycles add up the error and make the measure precise.
       const cycles = 12
       const score = (lag: number) => {
         let sum = 0
@@ -81,24 +83,24 @@ describe('instrumentos', () => {
         const value = score(cycles * period * 2 ** (-cents / 1200))
         if (value > best.value) best = { cents, value }
       }
-      expect(Math.abs(best.cents), `altura ${pitch}`).toBeLessThanOrEqual(8)
+      expect(Math.abs(best.cents), `pitch ${pitch}`).toBeLessThanOrEqual(8)
     }
   })
 })
 
-describe('gravações', () => {
-  const files = Object.keys(import.meta.glob('/public/som/*/*.mp3'))
-  it.each(Object.values(instruments))('$name: arquivos existem e cobrem o alcance sem esticar demais', ({ id, recordings }) => {
-    for (const name of recordings) expect(files).toContain(`/public/som/${id}/${name.replace('#', 's')}.mp3`)
+describe('recordings', () => {
+  const files = Object.keys(import.meta.glob('/public/sounds/*/*.mp3'))
+  it.each(Object.values(instruments))('$id: files exist and cover the range without stretching too far', ({ id, recordings }) => {
+    for (const name of recordings) expect(files).toContain(`/public/sounds/${id}/${name.replace('#', 's')}.mp3`)
     const roots = recordings.map(parsePitch)
     const [low, high] = id === 'piano' ? [36, 93] : [40, 81]
     for (let pitch = low; pitch <= high; pitch++) expect(Math.abs(nearest(pitch, roots) - pitch)).toBeLessThanOrEqual(3)
   })
 })
 
-describe('lições', () => {
-  it.each(lessons.map((l) => [l.id, l] as const))('%s cabe na pista e no acompanhamento', (_id, lesson) => {
-    const song = lessonSong(lesson)
+describe('lessons', () => {
+  it.each(lessons.map((l) => [l.id, l] as const))('%s fits the highway and its backing', (_id, lesson) => {
+    const song = lessonSong(lesson, '')
     const played = song.notes.filter((n) => n.instrument === lesson.instrument)
     const { lanes, placed } = instruments[lesson.instrument].arrange(played)
     expect(placed).toHaveLength(played.length)
@@ -110,23 +112,41 @@ describe('lições', () => {
 })
 
 describe('MusicXML', () => {
-  it('lê ligadura, acorde, cifra, pausa e segunda voz', () => {
+  it('reads tie, chord, chord symbol, rest and second voice', () => {
     const note = (step: string, dur: number, extra = '') => `<note>${extra.includes('chord') ? '<chord/>' : ''}<pitch><step>${step}</step><octave>4</octave></pitch><duration>${dur}</duration>${extra.replace('chord', '')}</note>`
-    const song = readMusicXml(`<score-partwise><work><work-title>Teste</work-title></work><part><measure>
+    const song = readMusicXml(`<score-partwise><work><work-title>Test</work-title></work><part><measure>
       <attributes><divisions>2</divisions><time><beats>3</beats><beat-type>4</beat-type></time></attributes>
       <direction><sound tempo="72"/></direction>
       <harmony><root><root-step>A</root-step></root><kind>minor</kind></harmony>
       ${note('C', 2)}${note('E', 2, 'chord')}<note><rest/><duration>2</duration></note>${note('G', 2, '<tie type="start"/>')}
       <backup><duration>6</duration></backup>${note('A', 6)}</measure>
-      <measure>${note('G', 2, '<tie type="stop"/>')}</measure></part></score-partwise>`, 'violao')
-    expect(song).toMatchObject({ title: 'Teste', bpm: 72, beatsPerBar: 3 })
+      <measure>${note('G', 2, '<tie type="stop"/>')}</measure></part></score-partwise>`, 'guitar', '')
+    expect(song).toMatchObject({ title: 'Test', bpm: 72, beatsPerBar: 3 })
     expect(song.notes.map((n) => [n.pitch, n.start, n.duration, n.chord])).toEqual([
       [60, 0, 1, undefined], [64, 0, 1, undefined], [67, 2, 2, undefined], [69, 0, 3, undefined], [57, 0, 4, 'Am'],
     ])
   })
 
-  it('recusa quarto de tom em vez de travar a tela', () => {
-    const song = readMusicXml('<score-partwise><part><measure><note><pitch><step>C</step><alter>0.5</alter><octave>4</octave></pitch><duration>1</duration></note></measure></part></score-partwise>', 'piano')
-    expect(() => addSong(song)).toThrow('quarto de tom')
+  it('refuses quarter tones instead of crashing the screen', () => {
+    const song = readMusicXml('<score-partwise><part><measure><note><pitch><step>C</step><alter>0.5</alter><octave>4</octave></pitch><duration>1</duration></note></measure></part></score-partwise>', 'piano', 'x')
+    expect(() => addSong(song)).toThrow('quarter tone')
+  })
+})
+
+describe('language', () => {
+  it('keeps the error in English for the agent and translates it for the screen', () => {
+    try {
+      parseNotation('C4 H4', 'piano')
+      expect.unreachable()
+    } catch (error) {
+      expect((error as Error).message).toMatch(/at beat 1: Invalid note/)
+      expect(errorText(error, messages['pt-BR'])).toMatch(/na batida 1: Nota inválida/)
+    }
+  })
+  it('keeps songs and progress saved with the old Portuguese ids', () => {
+    const v1 = { songs: [{ notes: [{ instrument: 'violao' }] }], progress: { stars: { p1: 3, v2: 1 } }, notation: 'do', instrument: 'violao' }
+    expect(JSON.parse(fromV1(JSON.stringify(v1)))).toEqual({
+      songs: [{ notes: [{ instrument: 'guitar' }] }], progress: { stars: { p1: 3, g2: 1 } }, notation: 'solfege', instrument: 'guitar',
+    })
   })
 })

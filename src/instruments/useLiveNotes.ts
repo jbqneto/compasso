@@ -5,7 +5,7 @@ import type { Press } from './instrument'
 
 const keyOf = (press: Press) => press.chord ?? String(press.pitch)
 
-/** Som do que a pessoa toca ao vivo, do apertar ao soltar. */
+/** Sound of what the person plays live, from press to release. */
 export function useLiveNotes(instrument: InstrumentId) {
   const sounding = useRef(new Map<string, () => void>())
 
@@ -22,7 +22,7 @@ export function useLiveNotes(instrument: InstrumentId) {
 
   useEffect(() => {
     const notes = sounding.current
-    // Aquece os sons aos poucos, sem travar a tela.
+    // Warms up the sounds little by little, without blocking the screen.
     const pitches = Array.from({ length: 37 }, (_, i) => (instrument === 'piano' ? 48 : 40) + i)
     const timer = setInterval(() => {
       const pitch = pitches.shift()

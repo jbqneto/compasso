@@ -1,15 +1,19 @@
-export type InstrumentId = 'piano' | 'violao'
-export type Notation = 'do' | 'c'
+import { AppError } from '../i18n/messages'
 
-/** Tempo sempre em batidas; altura sempre em número MIDI (60 = Dó central). */
+export type InstrumentId = 'piano' | 'guitar'
+export type Notation = 'solfege' | 'letters'
+/** The twelve pitch class names, from C to B, in the notation and language in use. */
+export type NoteNames = readonly string[]
+
+/** Time is always in beats; pitch is always a MIDI number (60 = middle C). */
 export interface Note {
   id: string
   instrument: InstrumentId
   start: number
   duration: number
-  /** Num acorde, é a nota mais grave (o baixo). */
+  /** In a chord, the lowest note (the bass). */
   pitch: number
-  /** Cifra, como "Am" ou "C/E". O instrumento decide como montá-la. */
+  /** Chord symbol, like "Am" or "C/E". The instrument decides how to voice it. */
   chord?: string
 }
 
@@ -24,15 +28,14 @@ export interface Song {
 export const LIMITS = { notes: 4000, beats: 2000, minPitch: 28, maxPitch: 96, minBpm: 30, maxBpm: 240 }
 
 const LETTERS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-const SOLFEGE = ['Dó', 'Dó♯', 'Ré', 'Ré♯', 'Mi', 'Fá', 'Fá♯', 'Sol', 'Sol♯', 'Lá', 'Lá♯', 'Si']
+export const LETTER_NAMES: NoteNames = LETTERS.map((l) => l.replace('#', '♯'))
 const NATURAL: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 const COLORS = ['#ff7a7a', '#ff7a7a', '#ffab5e', '#ffab5e', '#ffdf6b', '#7fe39a', '#7fe39a', '#5fd8e6', '#5fd8e6', '#93a5ff', '#93a5ff', '#dc95ff']
 
 export const isBlack = (pitch: number) => LETTERS[pitch % 12].length > 1
 export const colorOf = (pitch: number) => COLORS[pitch % 12]
 export const letterName = (pitch: number) => LETTERS[pitch % 12] + (Math.floor(pitch / 12) - 1)
-export const noteName = (pitch: number, notation: Notation) =>
-  notation === 'do' ? SOLFEGE[pitch % 12] : LETTERS[pitch % 12].replace('#', '♯')
+export const noteName = (pitch: number, names: NoteNames) => names[pitch % 12]
 
 function pitchClass(name: string): number {
   const accidental = name[1] === '#' ? 1 : name[1] === 'b' ? -1 : 0
@@ -41,11 +44,11 @@ function pitchClass(name: string): number {
 
 export function parsePitch(name: string): number {
   const match = /^([A-G])([#b]?)(-?\d)$/.exec(name)
-  if (!match) throw new Error(`Nota inválida: "${name}". Use letra e oitava, como C4, F#3 ou Bb4.`)
+  if (!match) throw new AppError((m) => m.errors.note(name))
   const accidental = match[2] === '#' ? 1 : match[2] === 'b' ? -1 : 0
   const pitch = (Number(match[3]) + 1) * 12 + NATURAL[match[1]] + accidental
   if (pitch < LIMITS.minPitch || pitch > LIMITS.maxPitch)
-    throw new Error(`Nota fora do alcance: "${name}". Use de ${letterName(LIMITS.minPitch)} a ${letterName(LIMITS.maxPitch)}.`)
+    throw new AppError((m) => m.errors.noteRange(name, letterName(LIMITS.minPitch), letterName(LIMITS.maxPitch)))
   return pitch
 }
 
@@ -57,18 +60,18 @@ const QUALITIES: Record<string, number[]> = {
 
 export interface Chord { root: number; bass: number; classes: number[] }
 
-/** Classes de altura (0 a 11) de uma cifra. */
+/** Pitch classes (0 to 11) of a chord symbol. */
 export function parseChord(symbol: string): Chord {
   const match = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(symbol)
   const intervals = match && QUALITIES[match[2]]
   if (!match || !intervals)
-    throw new Error(`Acorde inválido: "${symbol}". Exemplos: C, Am, G7, Dm7, Fmaj7, C/E.`)
+    throw new AppError((m) => m.errors.chord(symbol))
   const root = pitchClass(match[1])
   return { root, bass: match[3] ? pitchClass(match[3]) : root, classes: intervals.map((i) => (root + i) % 12) }
 }
 
-export const chordName = (symbol: string, notation: Notation) =>
-  notation === 'c' ? symbol : symbol.replace(/[A-G]/g, (l) => SOLFEGE[NATURAL[l]]).replace(/#/g, '♯')
+export const chordName = (symbol: string, names: NoteNames) =>
+  symbol.replace(/[A-G]/g, (l) => names[NATURAL[l]]).replace(/#/g, '♯')
 
 export const newId = () => crypto.randomUUID()
 export const endOf = (notes: Note[]) => notes.reduce((end, n) => Math.max(end, n.start + n.duration), 0)

@@ -1,13 +1,14 @@
+import { AppError, errorText } from '../i18n/messages'
 import { letterName, LIMITS, newId, parseChord, parsePitch, type InstrumentId, type Note } from './music'
 
 /**
- * Notação em texto usada pelas lições, pelos arquivos e pelo agente:
- *   C4:1.5      nota e duração em batidas (sem duração = 1)
- *   C4+E4+G4:2  notas juntas
- *   [Am]:4      acorde por cifra
- *   -:1         pausa
- *   @16         pula para a batida 16
- *   |           barra de compasso, só para leitura
+ * Text notation used by the lessons, the files and the agent:
+ *   C4:1.5      note and duration in beats (no duration = 1)
+ *   C4+E4+G4:2  notes together
+ *   [Am]:4      chord symbol
+ *   -:1         rest
+ *   @16         jumps to beat 16
+ *   |           bar line, for reading only
  */
 export function parseNotation(text: string, instrument: InstrumentId): Note[] {
   const notes: Note[] = []
@@ -18,7 +19,7 @@ export function parseNotation(text: string, instrument: InstrumentId): Note[] {
       return
     }
     const [body, length, extra] = token.split(':')
-    if (extra !== undefined) throw new Error('Use só um ":" por nota.')
+    if (extra !== undefined) throw new AppError((m) => m.errors.colon)
     const duration = length === undefined ? 1 : readNumber(length, 0.05, 64)
     const base = { instrument, start: cursor, duration }
     if (body[0] === '[' && body.at(-1) === ']') {
@@ -33,7 +34,8 @@ export function parseNotation(text: string, instrument: InstrumentId): Note[] {
     try {
       readToken(token)
     } catch (error) {
-      throw new Error(`Item ${index + 1} ("${token}"), na batida ${round(cursor)}: ${(error as Error).message}`)
+      const beat = round(cursor)
+      throw new AppError((m) => m.errors.item(index + 1, token, beat, errorText(error, m)))
     }
   })
   return notes
@@ -41,7 +43,7 @@ export function parseNotation(text: string, instrument: InstrumentId): Note[] {
 
 function readNumber(text: string, min: number, max: number): number {
   const value = text === '' ? NaN : Number(text)
-  if (!(value >= min && value <= max)) throw new Error(`Número inválido: use de ${min} a ${max}.`)
+  if (!(value >= min && value <= max)) throw new AppError((m) => m.errors.number(min, max))
   return value
 }
 

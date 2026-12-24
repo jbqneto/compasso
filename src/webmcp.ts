@@ -1,154 +1,150 @@
 import { addNotes, addSong, changeSong, moveToInstrument, playSong, removeNotes, stopSong } from './core/commands'
 import { endOf, LIMITS, type Song } from './core/music'
-import { readParts, readSongFile, writeSongFile } from './core/songFile'
-import { currentSong, setState } from './core/store'
+import { isInstrument, readParts, readSongFile, writeSongFile } from './core/songFile'
+import { currentSong, getMessages, setState } from './core/store'
+import { en } from './i18n/en'
+import { AppError, type Messages } from './i18n/messages'
 
-/** API experimental do Chrome (document.modelContext). Traduz texto do agente para os comandos do app. */
+/** Chrome's experimental API (document.modelContext). Translates the agent's text into the app's commands. */
 interface Tool {
-  name: string
-  description: string
+  name: keyof Messages['tools']
   inputSchema: object
   annotations?: { readOnlyHint?: boolean; untrustedContentHint?: boolean }
   execute: (input: Record<string, unknown>) => unknown
 }
 declare global {
-  interface Document { modelContext?: { registerTool(tool: Tool): Promise<void> } }
+  interface Document { modelContext?: { registerTool(tool: Tool & { description: string }): Promise<void> } }
 }
 
-const instrumento = { type: 'string', enum: ['piano', 'violao'] }
-const batida = (description: string) => ({ type: 'number', minimum: 0, maximum: LIMITS.beats, description })
-const bpm = { type: 'number', minimum: LIMITS.minBpm, maximum: LIMITS.maxBpm, description: 'Batidas por minuto.' }
-const tempos = { type: 'integer', minimum: 1, maximum: 12, description: 'Tempos em cada compasso; 1 tempo = 1 batida.' }
-const partes = {
+const instrument = { type: 'string', enum: ['piano', 'guitar'] }
+const beat = (description: string) => ({ type: 'number', minimum: 0, maximum: LIMITS.beats, description })
+const title = { type: 'string', maxLength: 120 }
+const bpm = { type: 'number', minimum: LIMITS.minBpm, maximum: LIMITS.maxBpm, description: 'Beats per minute.' }
+const beats_per_bar = { type: 'integer', minimum: 1, maximum: 12, description: 'Beats in each bar.' }
+const parts = {
   type: 'array',
   minItems: 1,
-  description: 'Vozes que tocam ao mesmo tempo, todas contadas a partir da batida 0. Use uma para a melodia e outra para os acordes.',
+  description: 'Voices that play at the same time, all counted from beat 0. Use one for the melody and another for the chords.',
   items: {
     type: 'object',
-    required: ['instrumento', 'notas'],
+    required: ['instrument', 'notes'],
     properties: {
-      instrumento,
-      notas: {
+      instrument,
+      notes: {
         type: 'string',
         description:
-          'Itens separados por espaço, tocados em sequência. "C4:1.5" é nota e duração em batidas (sem duração = 1; C4 é o Dó central; use # ou b). ' +
-          '"C4+E4+G4:2" soa junto. "[Am]:4" ou "[C/E]:2" é acorde por cifra. "-:1" é pausa. "@16" pula para a batida 16. "|" separa compassos e é ignorado. ' +
-          'Exemplo: "E4 D4 C4:2 | -:1 G4:0.5 A4:0.5 [C]:2".',
+          'Items separated by spaces, played in sequence. "C4:1.5" is note and duration in beats (no duration = 1; C4 is middle C; use # or b). ' +
+          '"C4+E4+G4:2" sounds together. "[Am]:4" or "[C/E]:2" is a chord symbol. "-:1" is a rest. "@16" jumps to beat 16. "|" separates bars and is ignored. ' +
+          'Example: "E4 D4 C4:2 | -:1 G4:0.5 A4:0.5 [C]:2".',
       },
     },
   },
 }
 
 const describe = (song: Song) =>
-  `"${song.title}": ${song.notes.length} notas e acordes, ${endOf(song.notes)} batidas a ${song.bpm} bpm.`
+  `"${song.title}": ${song.notes.length} notes and chords, ${endOf(song.notes)} beats at ${song.bpm} bpm.`
 
-const show = () => setState({ view: 'criar' })
+const show = () => setState({ view: 'create' })
 
 const optionalNumber = (value: unknown, name: string, fallback: number) => {
   if (value === undefined) return fallback
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error(`"${name}" precisa ser um número a partir de 0.`)
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error(`"${name}" must be a number from 0 up.`)
+  return value
+}
+
+const optionalInstrument = (value: unknown) => {
+  if (value !== undefined && !isInstrument(value)) throw new AppError((m) => m.errors.instrument)
   return value
 }
 
 export const tools: Tool[] = [
   {
-    name: 'ler_musica',
-    description: 'Lê a música aberta no editor, na mesma notação usada para escrever. Use para conferir o resultado contra a partitura.',
-    inputSchema: { type: 'object', properties: { de: batida('Primeira batida do trecho.'), ate: batida('Batida final, não incluída.') } },
+    name: 'read_song',
+    inputSchema: { type: 'object', properties: { from: beat('First beat of the range.'), to: beat('Final beat, not included.') } },
     annotations: { readOnlyHint: true },
-    execute: ({ de, ate }) => {
+    execute: (input) => {
       const song = currentSong()
-      const from = optionalNumber(de, 'de', 0)
-      const to = optionalNumber(ate, 'ate', Infinity)
-      return { ...writeSongFile({ ...song, notes: song.notes.filter((n) => n.start >= from && n.start < to) }), batidas: endOf(song.notes) }
+      const from = optionalNumber(input.from, 'from', 0)
+      const to = optionalNumber(input.to, 'to', Infinity)
+      return { ...writeSongFile({ ...song, notes: song.notes.filter((n) => n.start >= from && n.start < to) }), beats: endOf(song.notes) }
     },
   },
   {
-    name: 'criar_musica',
-    description: 'Cria uma música nova e a abre no editor. As músicas que já existem não mudam.',
-    inputSchema: {
-      type: 'object',
-      required: ['titulo', 'bpm', 'partes'],
-      properties: { titulo: { type: 'string', maxLength: 120 }, bpm, tempos_por_compasso: tempos, partes },
-    },
+    name: 'create_song',
+    inputSchema: { type: 'object', required: ['title', 'bpm', 'parts'], properties: { title, bpm, beats_per_bar, parts } },
     execute: (input) => {
       const song = addSong(readSongFile(input))
       show()
-      return `Criada ${describe(song)}`
+      return `Created ${describe(song)}`
     },
   },
   {
-    name: 'adicionar_partes',
-    description: 'Acrescenta notas à música aberta, por cima do que já existe. Para corrigir uma nota, remova o trecho antes.',
-    inputSchema: { type: 'object', required: ['partes'], properties: { partes, a_partir_de: batida('Soma esta batida ao início de todas as partes.') } },
-    execute: ({ partes, a_partir_de }) => {
-      const shift = optionalNumber(a_partir_de, 'a_partir_de', 0)
-      const song = addNotes(readParts(partes).map((n) => ({ ...n, start: n.start + shift })))
+    name: 'add_parts',
+    inputSchema: { type: 'object', required: ['parts'], properties: { parts, start_at: beat('Adds this beat to the start of every part.') } },
+    execute: (input) => {
+      const shift = optionalNumber(input.start_at, 'start_at', 0)
+      const song = addNotes(readParts(input.parts).map((n) => ({ ...n, start: n.start + shift })))
       show()
-      return `Atualizada ${describe(song)}`
+      return `Updated ${describe(song)}`
     },
   },
   {
-    name: 'remover_trecho',
-    description: 'Remove da música aberta as notas que começam entre duas batidas. A pessoa pode desfazer.',
+    name: 'remove_range',
     inputSchema: {
       type: 'object',
-      required: ['de', 'ate'],
-      properties: { de: batida('Primeira batida.'), ate: batida('Batida final, não incluída.'), instrumento: { ...instrumento, description: 'Sem ele, remove dos dois.' } },
+      required: ['from', 'to'],
+      properties: { from: beat('First beat.'), to: beat('Final beat, not included.'), instrument: { ...instrument, description: 'Without it, removes from both.' } },
     },
-    execute: ({ de, ate, instrumento }) => {
-      if (de === undefined || ate === undefined) throw new Error('Informe "de" e "ate".')
-      if (instrumento !== undefined && instrumento !== 'piano' && instrumento !== 'violao') throw new Error('"instrumento" precisa ser "piano" ou "violao".')
-      const from = optionalNumber(de, 'de', 0)
-      const to = optionalNumber(ate, 'ate', 0)
-      const removed = removeNotes((n) => n.start >= from && n.start < to && (!instrumento || n.instrument === instrumento))
+    execute: (input) => {
+      if (input.from === undefined || input.to === undefined) throw new Error('Send "from" and "to".')
+      const only = optionalInstrument(input.instrument)
+      const from = optionalNumber(input.from, 'from', 0)
+      const to = optionalNumber(input.to, 'to', 0)
+      const removed = removeNotes((n) => n.start >= from && n.start < to && (!only || n.instrument === only))
       show()
-      return `${removed} removidas. ${describe(currentSong())}`
+      return `${removed} removed. ${describe(currentSong())}`
     },
   },
   {
-    name: 'alterar_musica',
-    description: 'Muda título, andamento ou compasso da música aberta, ou passa todas as notas para um só instrumento.',
-    inputSchema: { type: 'object', properties: { titulo: { type: 'string', maxLength: 120 }, bpm, tempos_por_compasso: tempos, instrumento } },
-    execute: ({ titulo, bpm, tempos_por_compasso, instrumento }) => {
-      if (instrumento !== undefined && instrumento !== 'piano' && instrumento !== 'violao') throw new Error('"instrumento" precisa ser "piano" ou "violao".')
-      if (titulo !== undefined && typeof titulo !== 'string') throw new Error('"titulo" precisa ser um texto.')
+    name: 'update_song',
+    inputSchema: { type: 'object', properties: { title, bpm, beats_per_bar, instrument } },
+    execute: (input) => {
+      const target = optionalInstrument(input.instrument)
+      if (input.title !== undefined && typeof input.title !== 'string') throw new Error('"title" must be a text.')
       const song = currentSong()
-      changeSong({ title: titulo ?? song.title, bpm: (bpm ?? song.bpm) as number, beatsPerBar: (tempos_por_compasso ?? song.beatsPerBar) as number })
-      if (instrumento) moveToInstrument(instrumento)
+      changeSong({ title: input.title ?? song.title, bpm: (input.bpm ?? song.bpm) as number, beatsPerBar: (input.beats_per_bar ?? song.beatsPerBar) as number })
+      if (target) moveToInstrument(target)
       show()
-      return `Atualizada ${describe(currentSong())}`
+      return `Updated ${describe(currentSong())}`
     },
   },
   {
-    name: 'tocar_musica',
-    description: 'Toca a música aberta para a pessoa ouvir.',
-    inputSchema: { type: 'object', properties: { de: batida('Batida inicial.') } },
-    execute: async ({ de }) => {
+    name: 'play_song',
+    inputSchema: { type: 'object', properties: { from: beat('Starting beat.') } },
+    execute: async (input) => {
       show()
-      const started = await playSong(optionalNumber(de, 'de', 0))
+      const started = await playSong(optionalNumber(input.from, 'from', 0))
       return started
-        ? `Tocando ${describe(currentSong())}`
-        : 'O navegador só libera o som depois de um clique na página. Peça para a pessoa apertar o botão Tocar.'
+        ? `Playing ${describe(currentSong())}`
+        : `The browser only allows sound after a click on the page. Ask the person to press the "${getMessages().create.play}" button.`
     },
   },
   {
-    name: 'parar_musica',
-    description: 'Para a reprodução.',
+    name: 'stop_song',
     inputSchema: { type: 'object', properties: {} },
     execute: () => {
       stopSong()
-      return 'Parado.'
+      return 'Stopped.'
     },
   },
 ]
 
-/** O Chrome 159 esconde a mensagem de erros lançados; devolvida como texto, o agente sabe o que corrigir. */
+/** Chrome 159 hides the message of thrown errors; returned as text, the agent knows what to fix. */
 async function explain(tool: Tool, input: Record<string, unknown>) {
   try {
     return await tool.execute(input ?? {})
   } catch (error) {
-    return `Erro, nada mudou. ${(error as Error).message}`
+    return `Error, nothing changed. ${(error as Error).message}`
   }
 }
 
@@ -159,12 +155,13 @@ export async function registerTools() {
     try {
       await document.modelContext?.registerTool({
         ...tool,
-        // Toda resposta pode citar títulos e notas vindos de arquivos de terceiros.
+        description: en.tools[tool.name],
+        // Any answer may quote titles and notes that came from third party files.
         annotations: { ...tool.annotations, untrustedContentHint: true },
         execute: (input) => explain(tool, input),
       })
     } catch (error) {
-      console.error(`Falha ao registrar a ferramenta ${tool.name}:`, error)
+      console.error(`Failed to register the tool ${tool.name}:`, error)
     }
   }
 }

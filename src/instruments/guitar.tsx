@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { chordName, colorOf, noteName, parseChord, type Note } from '../core/music'
+import { useMessages } from '../core/store'
 import type { Instrument, Lane, LaneNote, Press, SurfaceProps } from './instrument'
 import { guitarTone } from './synth'
 import { useKeys } from './useKeys'
 
-/** Cordas da 6ª (Mi grave) à 1ª (Mi agudo). */
+/** Strings from the 6th (low E) to the 1st (high E). */
 const STRINGS = [40, 45, 50, 55, 59, 64]
 const STRING_KEYS = ['A', 'S', 'D', 'F', 'G', 'H']
 const FRETS = 7
@@ -17,10 +18,10 @@ const CHORD_KEYS: [string, string][] = [
 ]
 
 type Shape = (number | null)[]
-/** Pestanas, que a busca pela casa mais baixa não encontra. */
+/** Barre chords, which the lowest fret search does not find. */
 const BARRE: Record<string, Shape> = { F: [1, 3, 3, 2, 1, 1], Bm: [null, 2, 4, 4, 3, 2] }
 
-/** Casa de cada corda, da 6ª à 1ª; null é corda que não soa. */
+/** Fret of each string, 6th to 1st; null is a muted string. */
 export function chordShape(symbol: string): Shape {
   if (BARRE[symbol]) return BARRE[symbol]
   const { bass, classes } = parseChord(symbol)
@@ -42,7 +43,7 @@ function fold(pitch: number): number {
   return pitch
 }
 
-/** Corda e casa para uma altura, evitando cordas já ocupadas. */
+/** String and fret for a pitch, avoiding strings already taken. */
 function locate(pitch: number, busy: Set<number>): { string: number; fret: number } | null {
   for (let string = 5; string >= 0; string--) {
     const fret = pitch - STRINGS[string]
@@ -54,7 +55,7 @@ function locate(pitch: number, busy: Set<number>): { string: number; fret: numbe
 function arrange(notes: Note[]): { lanes: Lane[]; placed: LaneNote[] } {
   if (notes.some((n) => n.chord)) {
     const names = [...new Set(notes.flatMap((n) => n.chord ?? []))]
-    // Os acordes do painel mantêm a tecla de lá; os demais ocupam as teclas que sobram.
+    // Chords on the panel keep their key; the others take the keys left over.
     const spare = CHORD_KEYS.slice(CHORDS.length)
     const lanes = names.flatMap((chord) => {
       const key = CHORD_KEYS[CHORDS.indexOf(chord)] ?? spare.shift()
@@ -71,12 +72,13 @@ function arrange(notes: Note[]): { lanes: Lane[]; placed: LaneNote[] } {
     const spot = locate(fold(note.pitch), used)
     if (!spot) return []
     used.add(spot.string)
-    return [{ lane: String(spot.string), note, pitches: [note.pitch], detail: spot.fret ? `casa ${spot.fret}` : 'solta' }]
+    return [{ lane: String(spot.string), note, pitches: [note.pitch], fret: spot.fret }]
   })
   return { lanes: STRINGS.map((pitch, i) => ({ id: String(i), pitch, code: `Key${STRING_KEYS[i]}`, keyLabel: STRING_KEYS[i] })), placed }
 }
 
-function GuitarSurface({ notation, onPlay, onRelease, sounding, mark }: SurfaceProps) {
+function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProps) {
+  const m = useMessages().guitar
   const [held, setHeld] = useState<string | null>(null)
   const [ringing, setRinging] = useState<string | null>(null)
   const markedChord = mark?.press.chord
@@ -123,7 +125,7 @@ function GuitarSurface({ notation, onPlay, onRelease, sounding, mark }: SurfaceP
   const active = new Set([...Object.values(plucked), ...(ringing ? voicing({ chord: ringing, pitch: 0 }) : []), ...(sounding ?? [])])
   return (
     <div className="guitar">
-      <div className="chords" role="group" aria-label="Acordes">
+      <div className="chords" role="group" aria-label={m.chords}>
         {CHORDS.map((chord, i) => (
           <button
             key={chord}
@@ -138,12 +140,12 @@ function GuitarSurface({ notation, onPlay, onRelease, sounding, mark }: SurfaceP
             onKeyDown={(e) => e.key === 'Enter' && !e.repeat && playChord(chord)}
             onKeyUp={(e) => e.key === 'Enter' && releaseChord(chord)}
           >
-            {chordName(chord, notation)}<kbd>{CHORD_KEYS[i][1]}</kbd>
+            {chordName(chord, names)}<kbd>{CHORD_KEYS[i][1]}</kbd>
           </button>
         ))}
-        <button className="chord open" data-held={!held || undefined} onClick={() => setHeld(null)}>cordas soltas</button>
+        <button className="chord open" data-held={!held || undefined} onClick={() => setHeld(null)}>{m.open}</button>
       </div>
-      <div className="fretboard" role="group" aria-label="Braço do violão">
+      <div className="fretboard" role="group" aria-label={m.fretboard}>
         {STRINGS.map((open, string) => ({ open, string })).reverse().map(({ open, string }) => (
           <div className="string" key={string} style={{ '--gauge': `${3.4 - string * 0.45}px` } as React.CSSProperties}>
             <kbd>{STRING_KEYS[string]}</kbd>
@@ -160,7 +162,7 @@ function GuitarSurface({ notation, onPlay, onRelease, sounding, mark }: SurfaceP
                   data-on={(active.has(pitch) && (held || !shape)) || undefined}
                   data-mark={spot ? mark?.kind : held && markedChord ? mark?.kind : undefined}
                   style={{ '--note': colorOf(pitch) } as React.CSSProperties}
-                  aria-label={`${noteName(pitch, notation)}, corda ${6 - string}, ${fret ? `casa ${fret}` : 'solta'}`}
+                  aria-label={`${noteName(pitch, names)}, ${m.spot(6 - string, fret)}`}
                   onPointerDown={() => onPlay({ pitch })}
                   onPointerUp={() => onRelease({ pitch })}
                   onPointerLeave={(e) => e.buttons === 1 && onRelease({ pitch })}
@@ -168,7 +170,7 @@ function GuitarSurface({ notation, onPlay, onRelease, sounding, mark }: SurfaceP
                   onKeyDown={(e) => e.key === 'Enter' && !e.repeat && onPlay({ pitch })}
                   onKeyUp={(e) => e.key === 'Enter' && onRelease({ pitch })}
                 >
-                  <span>{fret === 0 && shape && shape[string] === null ? '×' : noteName(pitch, notation)}</span>
+                  <span>{fret === 0 && shape && shape[string] === null ? '×' : noteName(pitch, names)}</span>
                 </button>
               )
             })}
@@ -178,13 +180,13 @@ function GuitarSurface({ notation, onPlay, onRelease, sounding, mark }: SurfaceP
           {Array.from({ length: FRETS + 1 }, (_, i) => <span key={i}>{i || ''}</span>)}
         </div>
       </div>
-      <p className="hint">Números tocam o acorde inteiro. As letras de A a H dedilham as cordas com o acorde que ficou montado.</p>
+      <p className="hint">{m.help}</p>
     </div>
   )
 }
 
 export const guitar: Instrument = {
-  id: 'violao', name: 'Violão', release: 0.14, strum: 0.016, synthesize: guitarTone,
+  id: 'guitar', release: 0.14, strum: 0.016, synthesize: guitarTone,
   recordings: ['E2', 'G#2', 'B2', 'D3', 'F#3', 'G3', 'A3', 'B3', 'C#4', 'E4', 'G#4', 'B4', 'D#5', 'F#5', 'A5'],
   voicing, arrange, Surface: GuitarSurface,
 }

@@ -1,41 +1,43 @@
+import { AppError } from '../i18n/messages'
 import { createSong, type InstrumentId, type Note, type Song } from './music'
 import { parseNotation, writeNotation } from './notation'
 
-/** Formato do arquivo .json e também dos argumentos do agente. */
+/** Format of the .json file and also of the agent's arguments. */
 export interface SongFile {
-  titulo: string
+  title: string
   bpm: number
-  tempos_por_compasso?: number
-  partes: { instrumento: InstrumentId; notas: string }[]
+  beats_per_bar?: number
+  parts: { instrument: InstrumentId; notes: string }[]
 }
 
-/** O navegador não valida os argumentos do agente, então tudo é conferido aqui. */
-export function readParts(partes: unknown): Note[] {
-  if (!Array.isArray(partes) || !partes.length) throw new Error('Envie "partes" com pelo menos um item.')
-  const notes = partes.flatMap((parte) => {
-    if (parte?.instrumento !== 'piano' && parte?.instrumento !== 'violao')
-      throw new Error('"instrumento" precisa ser "piano" ou "violao".')
-    if (typeof parte.notas !== 'string') throw new Error('"notas" precisa ser um texto, como "C4:1 D4:1 [Am]:2".')
-    return parseNotation(parte.notas, parte.instrumento)
+export const isInstrument = (value: unknown): value is InstrumentId => value === 'piano' || value === 'guitar'
+
+/** The browser does not validate the agent's arguments, so everything is checked here. */
+export function readParts(parts: unknown): Note[] {
+  if (!Array.isArray(parts) || !parts.length) throw new AppError((m) => m.errors.parts)
+  const notes = parts.flatMap((part) => {
+    if (!isInstrument(part?.instrument)) throw new AppError((m) => m.errors.instrument)
+    if (typeof part.notes !== 'string') throw new AppError((m) => m.errors.notes)
+    return parseNotation(part.notes, part.instrument)
   })
-  if (!notes.length) throw new Error('Nenhuma nota encontrada nas partes.')
+  if (!notes.length) throw new AppError((m) => m.errors.noNotes)
   return notes
 }
 
 export function readSongFile(data: unknown): Song {
-  const { titulo, bpm, tempos_por_compasso = 4, partes } = (data ?? {}) as Partial<SongFile>
-  if (typeof titulo !== 'string') throw new Error('Falta o "titulo" da música.')
-  return createSong(titulo, readParts(partes), bpm as number, tempos_por_compasso)
+  const { title, bpm, beats_per_bar = 4, parts } = (data ?? {}) as Partial<SongFile>
+  if (typeof title !== 'string') throw new AppError((m) => m.errors.missingTitle)
+  return createSong(title, readParts(parts), bpm as number, beats_per_bar)
 }
 
 export function writeSongFile(song: Song): SongFile {
-  const ids: InstrumentId[] = ['piano', 'violao']
+  const ids: InstrumentId[] = ['piano', 'guitar']
   return {
-    titulo: song.title,
+    title: song.title,
     bpm: song.bpm,
-    tempos_por_compasso: song.beatsPerBar,
-    partes: ids
-      .map((instrumento) => ({ instrumento, notas: writeNotation(song.notes.filter((n) => n.instrument === instrumento)) }))
-      .filter((p) => p.notas),
+    beats_per_bar: song.beatsPerBar,
+    parts: ids
+      .map((instrument) => ({ instrument, notes: writeNotation(song.notes.filter((n) => n.instrument === instrument)) }))
+      .filter((p) => p.notes),
   }
 }

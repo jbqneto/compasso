@@ -1,16 +1,19 @@
+import { useMessages } from '../core/store'
 import { agentReady, tools } from '../webmcp'
 
 export function AgentPanel() {
+  const all = useMessages()
+  const m = all.agent
   return (
     <details className="agent">
-      <summary><i data-on={agentReady || undefined} />Compor com um agente: {agentReady ? 'ferramentas prontas nesta página' : 'WebMCP desligado neste navegador'}</summary>
+      <summary><i data-on={agentReady || undefined} />{m.title} {agentReady ? m.on : m.off}</summary>
       {agentReady ? (
         <>
-          <p>Um agente com suporte a WebMCP conectado a esta aba já consegue usar:</p>
-          <ul>{tools.map((tool) => <li key={tool.name}><code>{tool.name}</code> {tool.description}</li>)}</ul>
+          <p>{m.intro}</p>
+          <ul>{tools.map(({ name }) => <li key={name}><code>{name}</code> {all.tools[name]}</li>)}</ul>
         </>
       ) : (
-        <p>O WebMCP ainda é experimental e está no Chrome a partir da versão 149. Abra <code>chrome://flags/#enable-webmcp-testing</code>, ative, reinicie o navegador e volte aqui. O resto do site funciona sem ele.</p>
+        <p>{m.enable} <code>chrome://flags/#enable-webmcp-testing</code>{m.enableEnd}</p>
       )}
     </details>
   )

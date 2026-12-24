@@ -1,40 +1,39 @@
 import type { ComponentType } from 'react'
-import type { InstrumentId, Note, Notation } from '../core/music'
+import type { InstrumentId, Note, NoteNames } from '../core/music'
 
-/** O que a pessoa tocou: uma nota solta ou um acorde pela cifra. */
+/** What the person played: a single note or a chord symbol. */
 export interface Press { pitch: number; chord?: string }
 
-export type Mark = 'alvo' | 'certo' | 'errado'
+export type Mark = 'target' | 'correct' | 'wrong'
 
 export interface SurfaceProps {
-  notation: Notation
+  names: NoteNames
   onPlay: (press: Press) => void
   onRelease: (press: Press) => void
-  /** Alturas soando agora na reprodução. */
+  /** Pitches sounding now during playback. */
   sounding?: ReadonlySet<number>
   mark?: { press: Press; kind: Mark }
 }
 
 export interface Lane { id: string; code: string; keyLabel: string; pitch: number; chord?: string }
 
-/** Uma nota posicionada na pista. `detail` completa o nome, como a casa do violão. */
-export interface LaneNote { lane: string; note: Note; pitches: number[]; detail?: string }
+/** A note placed on the highway. `fret` is set for fretted guitar notes. */
+export interface LaneNote { lane: string; note: Note; pitches: number[]; fret?: number }
 
-/** Cada instrumento implementa isto; o resto do app não sabe qual está em uso. */
+/** Every instrument implements this; the rest of the app does not know which one is in use. */
 export interface Instrument {
   id: InstrumentId
-  name: string
-  /** Segundos que o som leva para abafar depois de solto. */
+  /** Seconds the sound takes to fade after release. */
   release: number
-  /** Segundos entre uma nota e outra de um acorde. */
+  /** Seconds between one chord note and the next. */
   strum: number
-  /** Notas gravadas em `public/som/<id>`; as outras saem da mais próxima. */
+  /** Notes recorded in `public/sounds/<id>`; the others come from the nearest one. */
   recordings: string[]
-  /** Som de reserva, para quando as gravações não carregam. */
+  /** Fallback sound, for when the recordings do not load. */
   synthesize(pitch: number, sampleRate: number): Float32Array<ArrayBuffer>
-  /** Alturas que soam ao tocar esta nota ou acorde, da mais grave à mais aguda. */
+  /** Pitches that sound when playing this note or chord, lowest to highest. */
   voicing(press: Press): number[]
-  /** Distribui as notas em pistas tocáveis pelo teclado do computador. */
+  /** Spreads the notes over lanes playable on the computer keyboard. */
   arrange(notes: Note[]): { lanes: Lane[]; placed: LaneNote[] }
   Surface: ComponentType<SurfaceProps>
 }

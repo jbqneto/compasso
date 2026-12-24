@@ -19,7 +19,7 @@ const DEPTH = 3.4
 
 export const roadWidth = (width: number, lanes: number) => Math.min(width - 24, Math.max(320, lanes * 112))
 
-/** Desenha a pista em perspectiva. Não conhece regras nem som. */
+/** Draws the highway in perspective. Knows nothing about rules or sound. */
 export class Stage {
   private sparks: Spark[] = []
   private rings: Ring[] = []
@@ -132,7 +132,7 @@ export class Stage {
       .filter((t) => t.time <= frame.time + frame.approach && t.time + t.duration >= frame.time - 0.4)
       .reverse()
     const fadeOf = (target: Target) => Math.min(1, (frame.time + frame.approach - target.time) / (frame.approach * 0.22))
-    // Caudas antes das cabeças, para não cobrirem o nome da nota seguinte.
+    // Tails before heads, so they do not cover the next note's name.
     for (const target of visible) {
       const { lane } = target
       const end = target.time + target.duration

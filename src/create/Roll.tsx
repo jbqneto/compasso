@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { player } from '../core/audio'
 import { addNotes, changeNote, removeNotes } from '../core/commands'
-import { chordName, colorOf, endOf, isBlack, newId, noteName, parseChord, type InstrumentId, type Notation, type Note, type Song } from '../core/music'
+import { useMessages } from '../core/store'
+import { chordName, colorOf, endOf, isBlack, newId, noteName, parseChord, type InstrumentId, type Note, type NoteNames, type Song } from '../core/music'
 import { CHORDS } from '../instruments/guitar'
 
 const BEAT = 44
@@ -14,11 +15,12 @@ const ROWS = Array.from({ length: HIGH - LOW + 1 }, (_, i) => HIGH - i)
 interface Props {
   song: Song
   instrument: InstrumentId
-  notation: Notation
+  names: NoteNames
   attempt: (action: () => unknown) => void
 }
 
-export function Roll({ song, instrument, notation, attempt }: Props) {
+export function Roll({ song, instrument, names, attempt }: Props) {
+  const m = useMessages().roll
   const scroller = useRef<HTMLDivElement>(null)
   const playhead = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState(0.5)
@@ -74,7 +76,7 @@ export function Roll({ song, instrument, notation, attempt }: Props) {
   }
 
   function commit(e: React.PointerEvent) {
-    // O último movimento pode ainda não ter sido desenhado; a posição de soltar é a que vale.
+    // The last move may not have been drawn yet; the release position is the one that counts.
     if (draft) attempt(() => addNotes([stretched(draft, e)]))
     setDraft(null)
   }
@@ -92,7 +94,7 @@ export function Roll({ song, instrument, notation, attempt }: Props) {
   }
 
   const block = (note: Note) => {
-    const label = note.chord ? chordName(note.chord, notation) : noteName(note.pitch, notation)
+    const label = note.chord ? chordName(note.chord, names) : noteName(note.pitch, names)
     return (
       <button
         key={note.id}
@@ -106,8 +108,8 @@ export function Roll({ song, instrument, notation, attempt }: Props) {
           top: note.chord ? 3 : (HIGH - note.pitch) * ROW + 1,
           '--note': colorOf(note.chord ? parseChord(note.chord).root : note.pitch),
         } as React.CSSProperties}
-        aria-label={`${label}, batida ${note.start + 1}, duração ${note.duration}. Clique para remover.`}
-        title={`${label}: clique para remover`}
+        aria-label={m.note(label, note.start + 1, note.duration)}
+        title={m.remove(label)}
         onClick={(e) => e.detail > 0 && attempt(() => removeNotes((n) => n.id === note.id))}
         onKeyDown={(e) => onKey(e, note)}
       >
@@ -125,24 +127,24 @@ export function Roll({ song, instrument, notation, attempt }: Props) {
   })
 
   return (
-    <section className="roll" aria-label="Editor de notas">
+    <section className="roll" aria-label={m.label}>
       <div className="roll-tools">
-        <label className="field">grade
+        <label className="field">{m.grid}
           <select value={step} onChange={(e) => setStep(Number(e.target.value))}>
-            <option value={1}>1 tempo</option><option value={0.5}>½ tempo</option><option value={0.25}>¼ de tempo</option>
+            <option value={1}>{m.steps[0]}</option><option value={0.5}>{m.steps[1]}</option><option value={0.25}>{m.steps[2]}</option>
           </select>
         </label>
-        <label className="field">acorde da faixa
+        <label className="field">{m.rowChord}
           <select value={chord} onChange={(e) => setChord(e.target.value)}>
-            {[...CHORDS, 'B7', 'E7', 'A7', 'D7', 'G7', 'Dm7', 'Am7', 'Cmaj7', 'Fmaj7'].map((c) => <option key={c} value={c}>{chordName(c, notation)}</option>)}
+            {[...CHORDS, 'B7', 'E7', 'A7', 'D7', 'G7', 'Dm7', 'Am7', 'Cmaj7', 'Fmaj7'].map((c) => <option key={c} value={c}>{chordName(c, names)}</option>)}
           </select>
         </label>
-        <span className="hint">Clique para criar, arraste para alongar, clique na nota para remover. Com o teclado, as setas movem a nota.</span>
+        <span className="hint">{m.help}</span>
       </div>
       <div className="roll-scroll" ref={scroller} style={{ '--beat': `${BEAT}px`, '--row': `${ROW}px`, '--bar': `${BEAT * song.beatsPerBar}px`, '--head': `${HEAD}px` } as React.CSSProperties}>
         <div className="roll-names" aria-hidden="true">
-          <span className="corner">acordes</span>
-          {ROWS.map((pitch) => <span key={pitch} data-black={isBlack(pitch) || undefined} data-c={pitch % 12 === 0 || undefined}>{noteName(pitch, notation)}{pitch % 12 === 0 ? Math.floor(pitch / 12) - 1 : ''}</span>)}
+          <span className="corner">{m.chords}</span>
+          {ROWS.map((pitch) => <span key={pitch} data-black={isBlack(pitch) || undefined} data-c={pitch % 12 === 0 || undefined}>{noteName(pitch, names)}{pitch % 12 === 0 ? Math.floor(pitch / 12) - 1 : ''}</span>)}
         </div>
         <div className="roll-body" style={{ width: beats * BEAT }}>
           <div className="chord-row" {...pointer(true)}>{shown.filter((n) => n.chord).map(block)}</div>

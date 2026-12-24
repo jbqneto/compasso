@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-/** Cinco linhas de pauta que vibram como cordas quando o ponteiro passa por elas. */
+/** Five staff lines that vibrate like strings when the pointer crosses them. */
 export function Strings() {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {

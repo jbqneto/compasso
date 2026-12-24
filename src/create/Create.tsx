@@ -4,7 +4,8 @@ import { addNotes, addSong, changeSong, moveToInstrument, playSong, removeSong, 
 import { createSong, LIMITS, newId, type Note } from '../core/music'
 import { readMusicXml } from '../core/musicXml'
 import { readSongFile, writeSongFile } from '../core/songFile'
-import { currentSong, undo, useStore } from '../core/store'
+import { AppError, errorText } from '../i18n/messages'
+import { currentSong, undo, useMessages, useNoteNames, useStore } from '../core/store'
 import { instruments } from '../instruments'
 import type { Press } from '../instruments/instrument'
 import { useKeys } from '../instruments/useKeys'
@@ -21,7 +22,9 @@ export function Create() {
   const song = useStore(currentSong)
   const songs = useStore((s) => s.songs)
   const instrument = useStore((s) => s.instrument)
-  const notation = useStore((s) => s.notation)
+  const names = useNoteNames()
+  const all = useMessages()
+  const m = all.create
   const playing = useSyncExternalStore(player.subscribe, () => player.playing)
   const [recording, setRecording] = useState(false)
   const [practicing, setPracticing] = useState(false)
@@ -30,16 +33,16 @@ export function Create() {
   const taken = useRef<Note[]>([])
   const pressed = useRef(new Map<string, number>())
   const live = useLiveNotes(instrument)
-  const { Surface, name } = instruments[instrument]
-  const other = instrument === 'piano' ? 'violao' : 'piano'
+  const { Surface } = instruments[instrument]
+  const other = instrument === 'piano' ? 'guitar' : 'piano'
 
-  /** Mostra ao usuário o motivo quando um comando recusa a mudança. */
+  /** Shows the person why a command refused the change. */
   const attempt = (action: () => unknown) => {
     try {
       action()
       setMessage('')
     } catch (error) {
-      setMessage((error as Error).message)
+      setMessage(errorText(error, all))
     }
   }
 
@@ -89,7 +92,7 @@ export function Create() {
   function stop() {
     if (recording) {
       setRecording(false)
-      // Quem ainda está com o dedo na tecla também entra na gravação.
+      // Keys still held down are part of the recording too.
       const end = snap(player.beat())
       pressed.current.forEach((from, key) => {
         if (snap(from) < 0) return
@@ -103,7 +106,7 @@ export function Create() {
     stopSong()
   }
 
-  const toggle = () => (playing ? stop() : void playSong().catch((error: Error) => setMessage(error.message)))
+  const toggle = () => (playing ? stop() : void playSong().catch((error) => setMessage(errorText(error, all))))
 
   useKeys((code) => {
     if (code !== 'Space' || document.activeElement?.closest('button')) return false
@@ -123,13 +126,13 @@ export function Create() {
 
   async function importFile(file: File) {
     try {
-      if (file.size > 20_000_000) throw new Error('Arquivo grande demais para uma partitura.')
+      if (file.size > 20_000_000) throw new AppError((t) => t.errors.fileSize)
       const text = await file.text()
-      if (text.startsWith('PK')) throw new Error('Este .mxl está compactado. No editor de partituras, exporte como MusicXML sem compressão (.musicxml).')
-      addSong(file.name.endsWith('.json') ? readSongFile(JSON.parse(text)) : readMusicXml(text, instrument))
+      if (text.startsWith('PK')) throw new AppError((t) => t.errors.compressed)
+      addSong(file.name.endsWith('.json') ? readSongFile(JSON.parse(text)) : readMusicXml(text, instrument, all.importedScore))
       setMessage('')
     } catch (error) {
-      setMessage(error instanceof SyntaxError ? 'Este .json está incompleto ou malformado.' : (error as Error).message)
+      setMessage(error instanceof SyntaxError ? all.errors.json : errorText(error, all))
     }
   }
 
@@ -148,45 +151,45 @@ export function Create() {
         <input
           key={song.id + song.title}
           className="song-title"
-          aria-label="Título da música"
+          aria-label={m.songTitle}
           defaultValue={song.title}
           maxLength={120}
           onBlur={(e) => e.target.value !== song.title && attempt(() => changeSong({ title: e.target.value }))}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         />
-        <select aria-label="Abrir outra música" value={song.id} onChange={(e) => selectSong(e.target.value)}>
+        <select aria-label={m.open} value={song.id} onChange={(e) => selectSong(e.target.value)}>
           {songs.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
         </select>
-        <button className="icon-button" onClick={() => addSong(createSong(`Música ${songs.length + 1}`))} aria-label="Nova música" title="Nova música"><Icon name="plus" /></button>
-        <label className="icon-button" title="Importar MusicXML ou .json">
+        <button className="icon-button" onClick={() => addSong(createSong(all.newSong(songs.length + 1)))} aria-label={m.add} title={m.add}><Icon name="plus" /></button>
+        <label className="icon-button" title={m.import}>
           <Icon name="file" />
-          <input type="file" accept=".musicxml,.xml,.mxl,.json" aria-label="Importar MusicXML ou .json" onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = '' }} />
+          <input type="file" accept=".musicxml,.xml,.mxl,.json" aria-label={m.import} onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = '' }} />
         </label>
-        <button className="icon-button" onClick={exportFile} disabled={!song.notes.length} aria-label="Salvar em arquivo" title="Salvar em arquivo"><Icon name="save" /></button>
-        <button className="icon-button" onClick={undo} aria-label="Desfazer" title="Desfazer (Ctrl+Z)"><Icon name="undo" /></button>
-        <button className="icon-button" onClick={() => { removeSong(); setMessage('Música apagada. Use desfazer para trazê-la de volta.') }} aria-label="Apagar música" title="Apagar música"><Icon name="trash" /></button>
+        <button className="icon-button" onClick={exportFile} disabled={!song.notes.length} aria-label={m.save} title={m.save}><Icon name="save" /></button>
+        <button className="icon-button" onClick={undo} aria-label={m.undo} title={`${m.undo} (Ctrl+Z)`}><Icon name="undo" /></button>
+        <button className="icon-button" onClick={() => { removeSong(); setMessage(m.removed) }} aria-label={m.remove} title={m.remove}><Icon name="trash" /></button>
       </div>
 
       <div className="transport">
-        <button className="primary" onClick={toggle} disabled={!playing && !song.notes.length}><Icon name={playing ? 'stop' : 'play'} />{playing ? 'Parar' : 'Tocar'}</button>
-        <button className="secondary record" onClick={record} disabled={playing} data-on={recording || undefined}><Icon name="record" />{recording ? 'Gravando' : 'Gravar'}</button>
+        <button className="primary" onClick={toggle} disabled={!playing && !song.notes.length}><Icon name={playing ? 'stop' : 'play'} />{playing ? m.stop : m.play}</button>
+        <button className="secondary record" onClick={record} disabled={playing} data-on={recording || undefined}><Icon name="record" />{recording ? m.recording : m.record}</button>
         <label className="field">bpm
           <input key={`${song.id}-${song.bpm}`} type="number" min={LIMITS.minBpm} max={LIMITS.maxBpm} defaultValue={song.bpm} disabled={playing}
             onBlur={(e) => Number(e.target.value) !== song.bpm && attempt(() => changeSong({ bpm: Number(e.target.value) }))}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
         </label>
-        <label className="field">compasso
+        <label className="field">{m.meter}
           <select value={song.beatsPerBar} disabled={playing} onChange={(e) => attempt(() => changeSong({ beatsPerBar: Number(e.target.value) }))}>
-            {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1} {i ? 'tempos' : 'tempo'}</option>)}
+            {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{m.beats(i + 1)}</option>)}
           </select>
         </label>
-        <button className="secondary" disabled={playing || !song.notes.some((n) => n.instrument === other)} onClick={() => attempt(() => moveToInstrument(instrument))}>Passar tudo para {name.toLowerCase()}</button>
-        <button className="secondary" disabled={!song.notes.length} onClick={() => { stop(); setPracticing(true) }}>Treinar na pista</button>
+        <button className="secondary" disabled={playing || !song.notes.some((n) => n.instrument === other)} onClick={() => attempt(() => moveToInstrument(instrument))}>{m.moveAll(all.instruments[instrument].toLowerCase())}</button>
+        <button className="secondary" disabled={!song.notes.length} onClick={() => { stop(); setPracticing(true) }}>{m.practice}</button>
       </div>
 
       <p className="message" role="status">{message}</p>
-      <Roll song={song} instrument={instrument} notation={notation} attempt={attempt} />
-      <Surface notation={notation} onPlay={onPlay} onRelease={onRelease} sounding={sounding} />
+      <Roll song={song} instrument={instrument} names={names} attempt={attempt} />
+      <Surface names={names} onPlay={onPlay} onRelease={onRelease} sounding={sounding} />
       <AgentPanel />
     </div>
   )

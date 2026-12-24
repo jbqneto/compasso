@@ -1,6 +1,6 @@
 export const frequency = (pitch: number) => 440 * 2 ** ((pitch - 69) / 12)
 
-/** Soma de harmônicos levemente desafinados entre si, como as cordas duplas do piano. */
+/** Sum of harmonics slightly detuned from each other, like the piano's double strings. */
 export function pianoTone(pitch: number, sampleRate: number): Float32Array<ArrayBuffer> {
   const f0 = frequency(pitch)
   const seconds = Math.min(5, Math.max(1.2, 5.5 - (pitch - 36) / 14))
@@ -9,7 +9,7 @@ export function pianoTone(pitch: number, sampleRate: number): Float32Array<Array
   for (let n = 1; n <= 14; n++) {
     const partial = f0 * n * Math.sqrt(1 + inharmonicity * n * n)
     if (partial > sampleRate * 0.42) break
-    // O martelo bate a 1/8 da corda e enfraquece os harmônicos múltiplos de 8.
+    // The hammer strikes at 1/8 of the string and weakens harmonics that are multiples of 8.
     const level = (Math.abs(Math.sin((n * Math.PI) / 8)) + 0.08) / n ** (1.15 + (pitch - 60) / 90)
     const decay = (0.55 + (pitch - 36) / 38) * (1 + n * 0.28)
     for (const detune of [0.9997, 1.0003]) {
@@ -36,10 +36,10 @@ export function pianoTone(pitch: number, sampleRate: number): Float32Array<Array
   return finish(out, sampleRate)
 }
 
-/** Karplus-Strong: um ruído curto circula numa linha de atraso e vira corda dedilhada. */
+/** Karplus-Strong: a short noise burst circulates in a delay line and becomes a plucked string. */
 export function guitarTone(pitch: number, sampleRate: number): Float32Array<ArrayBuffer> {
   const period = sampleRate / frequency(pitch)
-  // A média de duas amostras atrasa 0,5; o filtro passa-tudo acerta a fração que sobra.
+  // Averaging two samples delays by 0.5; the all-pass filter fixes the remaining fraction.
   const size = Math.floor(period - 0.6)
   const fraction = period - 0.5 - size
   const allpass = (1 - fraction) / (1 + fraction)
@@ -65,14 +65,14 @@ function pluck(size: number): Float32Array {
   const noise = new Float32Array(size)
   let smooth = 0
   for (let i = 0; i < size; i++) noise[i] = smooth += (Math.random() * 2 - 1 - smooth) * 0.55
-  // Ponto do dedo na corda: subtrair uma cópia deslocada tira o som metálico.
+  // Finger position on the string: subtracting a shifted copy removes the metallic sound.
   const position = Math.max(1, Math.floor(size * 0.18))
   const shaped = noise.map((v, i) => v - noise[(i + size - position) % size])
   const mean = shaped.reduce((a, b) => a + b, 0) / size
   return shaped.map((v) => v - mean)
 }
 
-/** Ressonâncias da caixa do violão. */
+/** Resonances of the guitar body. */
 function body(input: Float32Array<ArrayBuffer>, sampleRate: number) {
   const out = input.slice()
   for (const [f, gain] of [[105, 0.05], [205, 0.04], [400, 0.025]]) {

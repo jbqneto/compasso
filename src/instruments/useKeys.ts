@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && !!target.closest('input:not([type=range]), select, textarea, [contenteditable]')
 
-/** Teclas do computador pela posição física, para funcionar igual em ABNT2 e US. */
+/** Computer keys by physical position, so ABNT2 and US layouts work the same. */
 export function useKeys(onDown: (code: string) => boolean | void, onUp: (code: string) => void) {
   const handlers = useRef({ onDown, onUp })
   handlers.current = { onDown, onUp }
