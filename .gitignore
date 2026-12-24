@@ -1,0 +1,6 @@
+node_modules
+dist
+
+# Arranjos protegidos: ficam só neste computador
+exemplos/
+*.pdf
