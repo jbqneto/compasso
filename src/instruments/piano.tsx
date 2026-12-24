@@ -50,11 +50,16 @@ function PianoSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProps
   const m = useMessages().piano
   const [pressed, setPressed] = useState<ReadonlySet<number>>(new Set())
   const [octave, setOctave] = useState(0)
+  // A touch fires pointerenter right before pointerdown: without this, the note would sound twice.
+  const down = useRef(new Set<number>())
   const press = (pitch: number) => {
+    if (down.current.has(pitch)) return
+    down.current.add(pitch)
     setPressed((s) => new Set(s).add(pitch))
     onPlay({ pitch })
   }
   const release = (pitch: number) => {
+    down.current.delete(pitch)
     setPressed((s) => new Set([...s].filter((p) => p !== pitch)))
     onRelease({ pitch })
   }
@@ -108,7 +113,7 @@ function PianoSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProps
               }}
               onPointerEnter={(e) => e.buttons === 1 && press(pitch)}
               onPointerUp={() => release(pitch)}
-              onPointerLeave={() => pressed.has(pitch) && release(pitch)}
+              onPointerLeave={() => down.current.has(pitch) && release(pitch)}
               onPointerCancel={() => release(pitch)}
               onKeyDown={(e) => e.key === 'Enter' && !e.repeat && press(pitch)}
               onKeyUp={(e) => e.key === 'Enter' && release(pitch)}
