@@ -48,11 +48,13 @@ A song file:
 }
 ```
 
+A link can carry a song to another device: `https://jbqneto.github.io/compasso/#song=<file>`, where `<file>` is the JSON above passed through `encodeURIComponent`.
+
 ## Composing with an agent (WebMCP)
 
 WebMCP is still experimental. It needs a recent Chrome with `chrome://flags/#enable-webmcp-testing` turned on. The "Compose with an agent" panel, in Create mode, shows whether the page managed to register the tools.
 
-For Claude Code to use the page, set up `chrome-devtools-mcp` with `--categoryExperimentalWebmcp=true`, open Compasso in the Chrome it controls and ask, for example: "read this PDF score and create the song in Compasso, on the guitar". The agent reads the PDF; the site only receives the notes. This path has not been tested end to end yet.
+For Claude Code to use the page, set up `chrome-devtools-mcp` with `--categoryExperimentalWebmcp=true`, open Compasso in the Chrome it controls and ask, for example: "read this PDF score and create the song in Compasso, on the guitar". The agent reads the PDF; the site only receives the notes.
 
 ## Recordings
 

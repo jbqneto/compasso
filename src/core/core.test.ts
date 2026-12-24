@@ -11,7 +11,8 @@ import { parseNotation, writeNotation } from './notation'
 import { RhythmGame, type Target } from './rhythmGame'
 import { nearest } from './recordings'
 import { readSongFile, writeSongFile } from './songFile'
-import { fromV1 } from './store'
+import { currentSong, fromV1, getState } from './store'
+import { openSharedSong } from '../sharedSong'
 import { errorText, messages } from '../i18n/messages'
 
 const target = (time: number, lane = 0): Target => ({ time, lane, duration: 0.5, label: '', color: '', pitches: [60], state: 'pending' })
@@ -148,5 +149,19 @@ describe('language', () => {
     expect(JSON.parse(fromV1(JSON.stringify(v1)))).toEqual({
       songs: [{ notes: [{ instrument: 'guitar' }] }], progress: { stars: { p1: 3, g2: 1 } }, notation: 'solfege', instrument: 'guitar',
     })
+  })
+})
+
+describe('shared link', () => {
+  it('opens the song once, even when the link is opened again', () => {
+    const file = { title: 'Shared', bpm: 90, beats_per_bar: 4, parts: [{ instrument: 'piano', notes: 'C4+E4:1 [Am]:2' }] }
+    const before = getState().songs.length
+    for (let i = 0; i < 2; i++) {
+      location.hash = `song=${encodeURIComponent(JSON.stringify(file))}`
+      openSharedSong()
+    }
+    expect(writeSongFile(currentSong())).toEqual(file)
+    expect(getState().songs).toHaveLength(before + 1)
+    expect(location.hash).toBe('')
   })
 })

@@ -5,8 +5,10 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { recordingsReady } from './core/recordings'
 import './style.css'
+import { openSharedSong } from './sharedSong'
 import { registerTools } from './webmcp'
 
+openSharedSong()
 void registerTools()
 void recordingsReady()
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
