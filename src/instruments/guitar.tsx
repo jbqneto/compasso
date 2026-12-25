@@ -7,7 +7,8 @@ import { useKeys } from './useKeys'
 
 /** Strings from the 6th (low E) to the 1st (high E). */
 const STRINGS = [40, 45, 50, 55, 59, 64]
-const STRING_KEYS = ['A', 'S', 'D', 'F', 'G', 'H']
+/** On the right side of the keyboard, where the right hand rests. */
+const STRING_KEYS: [string, string][] = [['KeyG', 'G'], ['KeyH', 'H'], ['KeyJ', 'J'], ['KeyK', 'K'], ['KeyL', 'L'], ['Semicolon', '; Ç']]
 const FRETS = 7
 const TOP = STRINGS[5] + 12
 
@@ -77,7 +78,7 @@ function arrange(notes: Note[]): { lanes: Lane[]; placed: LaneNote[] } {
     used.add(spot.string)
     return [{ lane: String(spot.string), note, pitches: [note.pitch], fret: spot.fret }]
   })
-  return { lanes: sideBySide(STRINGS.map((pitch, i) => ({ id: String(i), pitch, code: `Key${STRING_KEYS[i]}`, keyLabel: STRING_KEYS[i] }))), placed }
+  return { lanes: sideBySide(STRINGS.map((pitch, i) => ({ id: String(i), pitch, code: STRING_KEYS[i][0], keyLabel: STRING_KEYS[i][1] }))), placed }
 }
 
 function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProps) {
@@ -108,7 +109,7 @@ function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProp
     (code) => {
       const chord = chordOf(code)
       if (chord) return playChord(chord), true
-      const string = STRING_KEYS.indexOf(code.replace('Key', ''))
+      const string = STRING_KEYS.findIndex(([c]) => c === code)
       if (string < 0) return false
       const pitch = stringPitch(string)
       if (pitch !== null) {
@@ -151,7 +152,7 @@ function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProp
       <div className="fretboard" role="group" aria-label={m.fretboard}>
         {STRINGS.map((open, string) => ({ open, string })).reverse().map(({ open, string }) => (
           <div className="string" key={string} style={{ '--gauge': `${3.4 - string * 0.45}px` } as React.CSSProperties}>
-            <kbd>{STRING_KEYS[string]}</kbd>
+            <kbd>{STRING_KEYS[string][1]}</kbd>
             {Array.from({ length: FRETS + 1 }, (_, fret) => {
               const pitch = open + fret
               const held = shape?.[string] === fret

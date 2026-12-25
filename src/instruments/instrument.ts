@@ -20,6 +20,8 @@ export interface SurfaceProps {
   /** Pitches sounding now during playback. */
   sounding?: ReadonlySet<number>
   mark?: { press: Press; kind: Mark }
+  /** Pitch of the first computer key, on the instruments whose keys can slide. */
+  first?: number
 }
 
 export interface Lane {

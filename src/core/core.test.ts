@@ -114,6 +114,21 @@ describe('lessons', () => {
   })
 })
 
+describe('computer keys', () => {
+  const keyOf = (id: string, pitch: number) => {
+    const lesson = lessons.find((l) => l.id === id)!
+    const { lanes } = instruments.piano.arrange(lessonSong(lesson, '').notes.filter((n) => n.instrument === 'piano'))
+    return lanes.find((l) => l.pitch === pitch)?.code
+  }
+  it('put the five notes of the right hand on the right side of the keyboard', () => {
+    expect([60, 62, 64, 65, 67].map((p) => keyOf('p2', p))).toEqual(['KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'])
+    expect([61, 63, 66].map((p) => keyOf('p2', p))).toEqual(['KeyU', 'KeyI', 'KeyP'])
+  })
+  it('slide to the left only as far as a longer song needs', () => {
+    expect(['p1', 'p3', 'p9', 'p5'].map((id) => keyOf(id, 60))).toEqual(['KeyH', 'KeyG', 'KeyD', 'KeyA'])
+  })
+})
+
 describe('MusicXML', () => {
   it('reads tie, chord, chord symbol, rest and second voice', () => {
     const note = (step: string, dur: number, extra = '') => `<note>${extra.includes('chord') ? '<chord/>' : ''}<pitch><step>${step}</step><octave>4</octave></pitch><duration>${dur}</duration>${extra.replace('chord', '')}</note>`

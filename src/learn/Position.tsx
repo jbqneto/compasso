@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { chordName, colorOf, isBlack, noteName, type Song } from '../core/music'
 import { setState, useMessages, useNoteNames, useStore } from '../core/store'
 import { instruments } from '../instruments'
 import { chordShape } from '../instruments/guitar'
 import type { Lane } from '../instruments/instrument'
-import { Hand, type Tip } from '../ui/Hand'
+import { useKeys } from '../instruments/useKeys'
+import { useLiveNotes } from '../instruments/useLiveNotes'
+import { Hand, restingTips, type Tip } from '../ui/Hand'
 import { Icon } from '../ui/Icon'
 import { CHORD_FINGERS, startingHand, typingFinger } from './fingers'
 import type { Lesson } from './lessons'
@@ -13,6 +15,7 @@ type Tips = Map<number, Tip>
 interface Spot { string: number; fret: number; finger: number }
 
 const KEY = 48
+const ROW = 78
 const ROWS = [
   { x: 0, codes: [...'1234567890'].map((d) => `Digit${d}`).concat('Minus', 'Equal') },
   { x: 0.5, codes: [...'QWERTYUIOP'].map((l) => `Key${l}`) },
@@ -25,6 +28,7 @@ export function Position({ lesson, song, onReady }: { lesson: Lesson; song: Song
   const all = useMessages()
   const m = all.position
   const names = useNoteNames()
+  const live = useLiveNotes(lesson.instrument)
   const hands = useStore((s) => s.hands)
   const notes = song.notes.filter((n) => n.instrument === lesson.instrument)
   const { lanes, placed } = instruments[lesson.instrument].arrange(notes)
@@ -39,24 +43,26 @@ export function Position({ lesson, song, onReady }: { lesson: Lesson; song: Song
   }, [])
   const start = lesson.instrument === 'piano' ? startingHand(notes) : null
 
+  const keyboard = <Keyboard lanes={lanes} used={used} start={start?.keys} onPlay={live.play} onRelease={live.release} />
   let figure
   let steps: string[]
   if (start) {
     const [finger, pitch] = [...start.keys].sort((a, b) => a[1] - b[1])[0]
+    const key = lanes.find((l) => l.pitch === pitch)!.keyLabel
     steps = [
-      hands === 'real' ? m.middleC : hands === 'touch' ? m.pianoTouch : m.pianoComputer(finger, lanes.find((l) => l.pitch === pitch)!.keyLabel),
-      m.numbers,
+      hands === 'real' ? m.middleC : hands === 'touch' ? m.pianoTouch : `${m.pianoComputer(m.names[finger - 1], key)}${'ASDF'.includes(key) ? ` ${m.wide}` : ''}`,
+      ...(hands === 'computer' ? [m.press] : [m.numbers]),
       start.moves ? m.moves : m.still,
       ...(hands === 'real' ? [m.curved] : []),
     ]
-    figure = hands === 'computer' ? <Keyboard lanes={lanes} used={used} nameOf={nameOf} fingers={start.keys} /> : <Piano lanes={lanes} nameOf={nameOf} keys={start.keys} hand={hands === 'real'} />
+    figure = hands === 'computer' ? keyboard : <Piano lanes={lanes} nameOf={nameOf} keys={start.keys} hand={hands === 'real'} />
   } else {
     const strings = placed.toSorted((a, b) => a.note.start - b.note.start).map((p) => Number(p.lane))
     const plucks = strings.filter((s, i) => i && s !== strings[i - 1]).length > strings.length * 0.7
     const spots = [...new Map(placed.flatMap(({ lane, fret, note }): [string, Spot][] => (fret ? [[`${lane}-${fret}`, { string: Number(lane), fret, finger: note.finger ?? fret }]] : []))).values()]
     if (hands === 'computer') {
-      steps = chords ? [m.chordKeys] : [m.stringKeys, m.fretted]
-      figure = <Keyboard lanes={lanes} used={used} nameOf={nameOf} />
+      steps = [chords ? m.chordKeys : m.stringKeys, m.press, ...(chords ? [] : [m.fretted])]
+      figure = keyboard
     } else if (hands === 'touch') {
       steps = [chords ? m.chordTouch : m.stringTouch, ...(chords ? [] : [m.fretted])]
       figure = <Pads lanes={lanes} used={used} nameOf={nameOf} />
@@ -70,8 +76,8 @@ export function Position({ lesson, song, onReady }: { lesson: Lesson; song: Song
           {chords
             ? lanes.map((lane) => <Neck key={lane.id} title={nameOf(lane)} {...chordSpots(lane.chord!)} />)
             : spots.length > 0 && <Neck spots={spots} />}
-          <figure><HandFan side="left" labels={['', '1', '2', '3', '4']} /><figcaption>{m.left}</figcaption></figure>
-          <figure><HandFan side="right" labels={['p', 'i', 'm', 'a', '']} /><figcaption>{m.right}</figcaption></figure>
+          <figure><HandFan side="left" name={m.left} labels={['', '1', '2', '3', '4']} /></figure>
+          <figure><HandFan side="right" name={m.right} labels={['p', 'i', 'm', 'a', '']} /></figure>
         </div>
       )
     }
@@ -94,17 +100,17 @@ export function Position({ lesson, song, onReady }: { lesson: Lesson; song: Song
 }
 
 function Piano({ lanes, nameOf, keys, hand }: { lanes: Lane[]; nameOf: (lane: Lane) => string; keys: Map<number, number>; hand: boolean }) {
+  const m = useMessages().position
   const width = 640
-  const height = 300
-  const unit = width / 10
+  const height = 250
   const tips: Tips = new Map([...keys].map(([finger, pitch]) => {
     const lane = lanes.find((l) => l.pitch === pitch)!
-    const reach = [0.86, 0.74, 0.68, 0.72, 0.8][finger - 1]
-    return [finger, { x: (lane.left + lane.width / 2) * width, y: height * (isBlack(pitch) ? 0.5 : reach), label: String(finger) }]
+    const reach = [0.84, 0.72, 0.68, 0.71, 0.79][finger - 1]
+    return [finger, { x: (lane.left + lane.width / 2) * width, y: height * (isBlack(pitch) ? 0.5 : reach), label: String(finger), color: colorOf(pitch) }]
   }))
   const ordered = lanes.toSorted((a, b) => Number(isBlack(a.pitch)) - Number(isBlack(b.pitch)))
   return (
-    <svg viewBox={`0 -30 ${width} ${hand ? 530 : height + 34}`} role="img" aria-label={[...keys].map(([finger, pitch]) => `${finger}: ${nameOf(lanes.find((l) => l.pitch === pitch)!)}`).join(', ')}>
+    <svg className={hand ? 'fade' : undefined} viewBox={`0 -52 ${width} ${hand ? 530 : height + 56}`} role="img" aria-label={[...keys].map(([finger, pitch]) => `${finger}: ${nameOf(lanes.find((l) => l.pitch === pitch)!)}`).join(', ')}>
       {ordered.map((lane) => {
         const black = isBlack(lane.pitch)
         const on = [...keys.values()].includes(lane.pitch)
@@ -114,57 +120,91 @@ function Piano({ lanes, nameOf, keys, hand }: { lanes: Lane[]; nameOf: (lane: La
         )
       })}
       {hand
-        ? <Hand side="right" tips={tips} unit={unit} />
+        ? <Hand side="right" tips={tips} unit={54} name={m.right} />
         : [...tips.values()].map((tip) => <Badge key={tip.label} x={tip.x} y={tip.y} label={tip.label!} />)}
       {lanes.filter((l) => !isBlack(l.pitch)).map((lane) => (
         // Above the keys, where the hand does not cover them.
-        <text key={lane.id} className="figure-name" x={(lane.left + lane.width / 2) * width} y={-14}>{nameOf(lane)}</text>
+        <text key={lane.id} className="figure-name" x={(lane.left + lane.width / 2) * width} y={-14}>
+          {nameOf(lane)}{lane.pitch === 60 && <tspan x={(lane.left + lane.width / 2) * width} dy={-19} fontSize={13}>{m.middle}</tspan>}
+        </text>
       ))}
     </svg>
   )
 }
 
-function Keyboard({ lanes, used, nameOf, fingers }: { lanes: Lane[]; used: Set<string>; nameOf: (lane: Lane) => string; fingers?: Map<number, number> }) {
+/** Which finger waits over each key of the computer. */
+function computerFingers(lanes: Lane[], start?: Map<number, number>): { lane: Lane; hand: 'left' | 'right'; finger: number; label: string }[] {
+  const right = (lane: Lane, finger: number, label = String(finger)) => ({ lane, hand: 'right' as const, finger, label })
+  if (start) return [...start].sort((a, b) => a[0] - b[0]).map(([finger, pitch]) => right(lanes.find((l) => l.pitch === pitch)!, finger))
+  if (lanes[0].chord) {
+    const all = lanes.map((lane) => ({ lane, ...typingFinger(lane.code) })).map((f) => ({ ...f, label: String(f.finger) }))
+    return all.filter((f, i) => all.findIndex((o) => o.hand === f.hand && o.finger === f.finger) === i)
+  }
+  // The thumb looks after the three bass strings, and rests on the one next to the other fingers.
+  return lanes.slice(2).map((lane, i) => right(lane, i + 1, 'pima'[i]))
+}
+
+/** The computer keyboard with the hands over it. The keys light up, and sound, as the person tries them. */
+export function Keyboard({ lanes, used, start, onPlay, onRelease }: { lanes: Lane[]; used: Set<string>; start?: Map<number, number>; onPlay?: (lane: Lane) => void; onRelease?: (lane: Lane) => void }) {
+  const m = useMessages().position
+  const names = useNoteNames()
+  const [down, setDown] = useState<ReadonlySet<string>>(new Set())
   const chords = lanes.some((l) => l.chord)
   const rows = chords ? ROWS.slice(0, 2) : ROWS.slice(1)
+  const fingers = computerFingers(lanes, start)
+  const laneOf = (code: string) => lanes.find((l) => l.code === code)
+  useKeys(
+    (code) => {
+      const lane = onPlay && laneOf(code)
+      if (!lane) return false
+      setDown((s) => new Set(s).add(code))
+      onPlay(lane)
+      return true
+    },
+    (code) => {
+      setDown((s) => new Set([...s].filter((c) => c !== code)))
+      onRelease?.(laneOf(code)!)
+    },
+  )
   const spot = (code: string) => {
     const row = rows.findIndex((r) => r.codes.includes(code))
-    return { x: (rows[row].x + rows[row].codes.indexOf(code) + 0.5) * KEY, y: (row + 0.5) * KEY * 1.4 }
+    return { x: (rows[row].x + rows[row].codes.indexOf(code) + 0.5) * KEY, y: (row + 0.5) * ROW }
   }
-  /** The finger lands on the front of the key, so the letter stays visible. */
-  const tip = (code: string, label: string): Tip => ({ x: spot(code).x, y: spot(code).y + 13, label })
-  const left: Tips = new Map()
-  const right: Tips = new Map()
-  const code = (pitch: number) => lanes.find((l) => l.pitch === pitch)!.code
-  if (fingers) for (const [finger, pitch] of fingers) right.set(finger, tip(code(pitch), String(finger)))
-  else if (chords) {
-    for (const lane of lanes) {
-      const { hand, finger } = typingFinger(lane.code)
-      const tips = hand === 'left' ? left : right
-      if (!tips.has(finger)) tips.set(finger, tip(lane.code, String(finger)))
-    }
-  } else {
-    // The thumb looks after the three bass strings; it waits on the first one the song needs.
-    const bass = lanes.slice(0, 3).find((l) => used.has(l.id)) ?? lanes[2]
-    ;[bass, ...lanes.slice(3)].forEach((lane, i) => right.set(i + 1, tip(lane.code, 'pima'[i])))
-  }
+  const tipsOf = (hand: 'left' | 'right'): Tips => new Map(fingers.filter((f) => f.hand === hand).map(({ lane, finger, label }) => {
+    const { x, y } = spot(lane.code)
+    // On the front of the key, below the letter and the name of the note.
+    return [finger, { x, y: y + [28, 23, 21, 23, 27][finger - 1], label, color: colorOf(lane.pitch), lit: down.has(lane.code) }]
+  }))
+  const [left, right] = [tipsOf('left'), tipsOf('right')]
   const reach = Math.max(...[...left.values(), ...right.values()].map((t) => t.y))
+  const nameOf = (lane: Lane) => (lane.chord ? chordName(lane.chord, names) : noteName(lane.pitch, names))
   return (
-    <svg viewBox={`-60 -4 ${12 * KEY + 80} ${reach + KEY * 3.75 + 12}`} role="img" aria-label={lanes.filter((l) => used.has(l.id)).map((l) => `${l.keyLabel}: ${nameOf(l)}`).join(', ')}>
-      {rows.flatMap((row) => row.codes.map((id) => {
-        const lane = lanes.find((l) => l.code === id)
-        const on = lane && used.has(lane.id)
-        const { x, y } = spot(id)
-        return (
-          <g key={id} className="cap" data-on={on || undefined}>
-            <rect x={x - KEY / 2 + 2} y={y - KEY * 0.64} width={KEY - 4} height={KEY * 1.28} rx={9} style={on ? { fill: colorOf(lane.pitch) } : undefined} />
-            <text x={x} y={y - 19}>{keyFace(id)}</text>
-          </g>
-        )
-      }))}
-      {left.size > 0 && <Hand side="left" tips={left} unit={KEY} />}
-      {right.size > 0 && <Hand side="right" tips={right} unit={KEY} />}
-    </svg>
+    <>
+      <svg className="fade" viewBox={`-14 -14 ${12 * KEY + 28} ${reach + KEY * 4.3 + 14}`} role="img" aria-label={fingers.map((f) => `${f.lane.keyLabel}: ${nameOf(f.lane)}`).join(', ')}>
+        <rect className="keyboard-body" x={-10} y={-10} width={12 * KEY + 20} height={ROW * 2 + 20} rx={16} />
+        {rows.flatMap((row) => row.codes.map((id) => {
+          const lane = laneOf(id)
+          const on = lane && (used.has(lane.id) || fingers.some((f) => f.lane === lane))
+          const { x, y } = spot(id)
+          return (
+            <g key={id} className="cap" data-on={on || undefined} data-down={down.has(id) || undefined}>
+              <rect x={x - KEY / 2 + 2} y={y - ROW / 2 + 2} width={KEY - 4} height={ROW - 4} rx={9} style={on ? { fill: colorOf(lane.pitch) } : undefined} />
+              <text x={x} y={y - 24}>{keyFace(id)}</text>
+              {on && <text className="cap-note" x={x} y={y - 5}>{nameOf(lane)}</text>}
+            </g>
+          )
+        }))}
+        {left.size > 0 && <Hand side="left" tips={left} unit={KEY} name={m.left} />}
+        {right.size > 0 && <Hand side="right" tips={right} unit={KEY} name={m.right} />}
+      </svg>
+      <ul className="legend">
+        {fingers.map(({ lane, hand, finger, label }) => (
+          <li key={lane.id} style={{ '--note': colorOf(lane.pitch) } as React.CSSProperties}>
+            <b>{label}</b> {left.size ? m.sided(m.names[finger - 1], hand) : m.names[finger - 1]} ({nameOf(lane)})
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
@@ -215,8 +255,7 @@ const Badge = ({ x, y, label }: { x: number; y: number; label: string }) => (
 )
 
 /** An open hand, only to show the name of each finger. */
-function HandFan({ side, labels }: { side: 'left' | 'right'; labels: string[] }) {
-  const flip = (x: number) => (side === 'right' ? x : 220 - x)
-  const tips: Tips = new Map([[26, 128], [66, 40], [106, 22], [146, 36], [184, 72]].map(([x, y], i) => [i + 1, { x: flip(x), y, label: labels[i] }]))
-  return <svg viewBox="0 0 220 260" aria-hidden="true"><Hand side={side} tips={tips} unit={40} /></svg>
+function HandFan({ side, labels, name }: { side: 'left' | 'right'; labels: string[]; name: string }) {
+  const tips: Tips = new Map(restingTips(38).map(({ x, y }, i) => [i + 1, { x: side === 'right' ? x + 5 : 215 - x, y: y + 8, label: labels[i] }]))
+  return <svg className="fade" viewBox="0 0 220 250" role="img" aria-label={name}><Hand side={side} tips={tips} unit={38} name={name} /></svg>
 }

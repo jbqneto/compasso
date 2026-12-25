@@ -77,9 +77,11 @@ The keyboard has the 88 keys of a real one, in its proportions. Pressing near th
 
 Every lesson starts by showing where the fingers go, on the computer keyboard, on a touch screen or on a real instrument. Piano fingerings are written with each lesson in `src/learn/lessons.ts`; on the guitar they come from the fret and from the chord table in `src/learn/fingers.ts`. Songs made in the editor have no fingering.
 
+The computer keys slide so that the right hand rests on the right side of the keyboard: five notes from C fall on `H J K L Ç`, and longer songs start further to the left. The hand is one picture, `public/art/hand.webp`; `src/ui/Hand.tsx` bends each finger so its tip lands on its key.
+
 ## Art
 
-`public/art` holds the piano and guitar, generated with Google Flow and cut out so that the shadow stays translucent over any color. The colors of each instrument are the tokens at the top of `src/style.css`.
+`public/art` holds the piano and guitar, generated with Google Flow and cut out so that the shadow stays translucent over any color. The hand was generated with Gemini. The colors of each instrument are the tokens at the top of `src/style.css`.
 
 ## Known limits
 

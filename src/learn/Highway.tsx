@@ -6,8 +6,10 @@ import { setState, useMessages, useNoteNames, useStore } from '../core/store'
 import { instruments } from '../instruments'
 import { useKeys } from '../instruments/useKeys'
 import { Icon } from '../ui/Icon'
+import { Hand } from '../ui/Hand'
 import { startingHand } from './fingers'
 import { levels, type LevelId } from './levels'
+import { Keyboard } from './Position'
 import { roadWidth, Stage } from './stage'
 
 type Verdict = Quality | 'missed' | 'off'
@@ -72,9 +74,11 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
     const end = endOf(song.notes)
     const beats = Array.from({ length: Math.ceil(end) + 1 }, (_, i) => ({ time: i * secondsPerBeat, strong: i % song.beatsPerBar === 0 }))
     const hand = instrument === 'piano' ? startingHand(played.filter((n) => n.finger)).keys : new Map<number, number>()
-    return { game: new RhythmGame(targets, tolerance), lanes, fingerOn: new Map([...hand].map(([finger, pitch]) => [pitch, finger])), backing, beats, end, lastTime: Math.max(...targets.map((t) => t.time + t.duration)) }
+    return { game: new RhythmGame(targets, tolerance), lanes, used: new Set(placed.map((p) => p.lane)), hand, fingerOn: new Map([...hand].map(([finger, pitch]) => [pitch, finger])), backing, beats, end, lastTime: Math.max(...targets.map((t) => t.time + t.duration)) }
   }, [song, instrument, names, m, secondsPerBeat, tolerance])
-  const { game, lanes, fingerOn } = setup
+  const { game, lanes, used, hand, fingerOn } = setup
+  // A reminder of the position before playing; on a phone the whole hand does not fit over the keys.
+  const reminder = phase !== 'playing' && hands !== 'touch'
   const look = instruments[instrument].road
 
   const songTime = () => now() - outputDelay() - offset - startAt.current
@@ -217,6 +221,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
           <div className="road-cover">
             <h2>{phase === 'ready' ? m.ready : m.paused}</h2>
             <p>{all.levels[level].about} {m.help} {fingerOn.size > 0 && hands !== 'touch' && m.fingers}</p>
+            {reminder && look === 'strings' && <div className="ghost"><Keyboard lanes={lanes} used={used} /></div>}
             <div className="row">
               <button className="primary" autoFocus onClick={phase === 'ready' ? start : resume}><Icon name="play" />{phase === 'ready' ? m.start : m.resume}</button>
               {phase === 'paused' && <button className="secondary" onClick={onClose}>{m.exit}</button>}
@@ -244,6 +249,14 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
             <span className="key-name">{lane.chord ? chordName(lane.chord, names) : noteName(lane.pitch, names)}</span>
           </button>
         ))}
+        {reminder && hand.size > 0 && (
+          <svg className="ghost" viewBox="0 0 1000 400">
+            <Hand side="right" unit={64} name={all.position.right} tips={new Map([...hand].map(([finger, pitch]) => {
+              const lane = lanes.find((l) => l.pitch === pitch)!
+              return [finger, { x: (lane.left + lane.width / 2) * 1000, y: isBlack(pitch) ? -60 : [26, 4, 0, 4, 16][finger - 1], label: String(finger), color: colorOf(pitch) }]
+            }))} />
+          </svg>
+        )}
       </div>
     </section>
   )

@@ -5,13 +5,26 @@ import type { Instrument, Lane, Press, SurfaceProps } from './instrument'
 import { pianoTone } from './synth'
 import { useKeys } from './useKeys'
 
-/** Computer keys starting at C: home row for the white keys, top row for the black ones. */
-const KEYS: [string, string][] = [
-  ['KeyA', 'A'], ['KeyW', 'W'], ['KeyS', 'S'], ['KeyE', 'E'], ['KeyD', 'D'], ['KeyF', 'F'], ['KeyT', 'T'], ['KeyG', 'G'], ['KeyY', 'Y'],
-  ['KeyH', 'H'], ['KeyU', 'U'], ['KeyJ', 'J'], ['KeyK', 'K'], ['KeyO', 'O'], ['KeyL', 'L'], ['KeyP', 'P'], ['Semicolon', '; Ç'],
-]
 const FIRST = 60
-const LAST = FIRST + KEYS.length - 1
+const LAST = 76
+const HOME = 'ASDFGHJKL;'
+const TOP = 'QWERTYUIOP'
+
+/** Computer keys from a white key up: home row for the white keys, top row for the black ones, each between its neighbors. */
+function keysFrom(first: number) {
+  const keys: { pitch: number; code: string; label: string }[] = []
+  for (let pitch = first, white = 0; white < HOME.length; pitch++) {
+    const letter = isBlack(pitch) ? TOP[white] : HOME[white++]
+    keys.push({ pitch, code: letter === ';' ? 'Semicolon' : `Key${letter}`, label: letter === ';' ? '; Ç' : letter })
+  }
+  return keys
+}
+
+/** `steps` white keys above (or below) a white key. */
+function whiteStep(pitch: number, steps: number) {
+  for (let left = Math.abs(steps); left > 0; ) if (!isBlack((pitch += Math.sign(steps)))) left--
+  return pitch
+}
 /** The 88 keys of a real piano, A0 to C8. */
 const LOWEST = 21
 const HIGHEST = 108
@@ -57,8 +70,13 @@ function arrange(notes: Note[]) {
     }
     return [...byKey].map(([key, group]) => ({ lane: String(key), note, pitches: group }))
   })
+  // The right hand rests on the right side of the computer keyboard, so the last key goes to the highest note, with room for five fingers.
+  const used = placed.map((p) => Number(p.lane))
+  const [low, high] = used.length ? [Math.min(...used), Math.max(...used)].map((p, i) => (isBlack(p) ? p + (i ? 1 : -1) : p)) : [FIRST, LAST]
+  const last = Math.max(high, whiteStep(low, 4))
+  const first = Math.min(FIRST, whiteStep(last, 1 - HOME.length))
   // Every key is there, not only the ones the song uses, so finding the right one is part of the game.
-  const lanes: Lane[] = KEYS.map(([code, keyLabel], i) => ({ id: String(FIRST + i), pitch: FIRST + i, code, keyLabel, ...keyBox(FIRST + i, FIRST, LAST) }))
+  const lanes: Lane[] = keysFrom(first).map(({ pitch, code, label }) => ({ id: String(pitch), pitch, code, keyLabel: label, ...keyBox(pitch, first, whiteStep(first, HOME.length - 1)) }))
   return { lanes, placed }
 }
 
@@ -69,7 +87,7 @@ function touch(e: React.PointerEvent) {
   return 0.3 + 0.7 * Math.min(1, Math.max(0, (e.clientY - box.top) / box.height))
 }
 
-function PianoSurface({ names, onPlay, onRelease, onPedal, sounding, mark }: SurfaceProps) {
+function PianoSurface({ names, onPlay, onRelease, onPedal, sounding, mark, first = FIRST }: SurfaceProps) {
   const m = useMessages().piano
   const [pressed, setPressed] = useState<ReadonlySet<number>>(new Set())
   const [octave, setOctave] = useState(0)
@@ -87,10 +105,8 @@ function PianoSurface({ names, onPlay, onRelease, onPedal, sounding, mark }: Sur
     setPressed((s) => new Set([...s].filter((p) => p !== pitch)))
     onRelease({ pitch })
   }
-  const pitchOf = (code: string) => {
-    const index = KEYS.findIndex(([c]) => c === code)
-    return index < 0 ? null : FIRST + index + octave * 12
-  }
+  const keys = keysFrom(first + octave * 12)
+  const pitchOf = (code: string) => keys.find((k) => k.code === code)?.pitch ?? null
   const changeOctave = (next: number) => {
     pressed.forEach(release)
     setOctave(Math.max(-3, Math.min(2, next)))
@@ -117,7 +133,7 @@ function PianoSurface({ names, onPlay, onRelease, onPedal, sounding, mark }: Sur
   const target = mark ? voicing(mark.press) : []
   // The 88 keys keep their real proportions, so they rarely fit: follow the requested key or the chosen octave.
   const keyboard = useRef<HTMLDivElement>(null)
-  const center = target[0] ?? FIRST + octave * 12 + 5
+  const center = target[0] ?? first + octave * 12 + 5
   useEffect(() => {
     const box = keyboard.current!
     const { left } = keyBox(center, LOWEST, HIGHEST)
@@ -129,7 +145,7 @@ function PianoSurface({ names, onPlay, onRelease, onPedal, sounding, mark }: Sur
       <div className="piano" ref={keyboard} role="group" aria-label={m.label}>
         <div className="keys">
           {range(LOWEST, HIGHEST).map((pitch) => {
-            const key = KEYS[pitch - FIRST - octave * 12]
+            const key = keys.find((k) => k.pitch === pitch)
             const { left, width } = keyBox(pitch, LOWEST, HIGHEST)
             const octaveNumber = Math.floor(pitch / 12) - 1
             return (
@@ -151,7 +167,7 @@ function PianoSurface({ names, onPlay, onRelease, onPedal, sounding, mark }: Sur
                 onKeyDown={(e) => e.key === 'Enter' && !e.repeat && press(pitch)}
                 onKeyUp={(e) => e.key === 'Enter' && release(pitch)}
               >
-                {key && <kbd>{key[1]}</kbd>}
+                {key && <kbd>{key.label}</kbd>}
                 <span className="key-name">{noteName(pitch, names)}{pitch % 12 === 0 && <sub>{octaveNumber}</sub>}</span>
               </button>
             )

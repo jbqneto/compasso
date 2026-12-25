@@ -53,7 +53,9 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
   const [result, setResult] = useState<Result | null>(null)
   const [round, setRound] = useState(0)
   const live = useLiveNotes(lesson.instrument)
-  const { Surface } = instruments[lesson.instrument]
+  const { Surface, arrange } = instruments[lesson.instrument]
+  // The same computer keys from the first question to the highway.
+  const first = useMemo(() => arrange(song.notes.filter((n) => n.instrument === lesson.instrument)).lanes[0].pitch, [arrange, song, lesson])
 
   const step = queue[0]
   const nameOf = (goal: Goal) => goal.map((n) => (n.chord ? chordName(n.chord, names) : noteName(n.pitch, names))).join(' + ')
@@ -145,7 +147,7 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
         )}
       </div>
 
-      {step.kind !== 'listen' && <Surface names={names} onPlay={onPlay} onRelease={live.release} onPedal={live.pedal} mark={mark} sounding={new Set(found.length && step.goal.length > 1 ? found : [])} />}
+      {step.kind !== 'listen' && <Surface first={first} names={names} onPlay={onPlay} onRelease={live.release} onPedal={live.pedal} mark={mark} sounding={new Set(found.length && step.goal.length > 1 ? found : [])} />}
 
       <footer className="feedback" data-answer={answer ?? undefined} aria-live="polite">
         {answer && (
