@@ -15,6 +15,8 @@ export interface Note {
   pitch: number
   /** Chord symbol, like "Am" or "C/E". The instrument decides how to voice it. */
   chord?: string
+  /** Finger that plays it, only in the lessons. */
+  finger?: number
 }
 
 export interface Song {

@@ -3,6 +3,7 @@ export interface Target {
   duration: number
   lane: number
   label: string
+  finger?: number
   color: string
   pitches: number[]
   state: 'pending' | 'hit' | 'missed'

@@ -73,6 +73,10 @@ The site trims the leading silence and evens out the volume. The credits in the 
 
 The keyboard has the 88 keys of a real one, in its proportions. Pressing near the edge of a key plays louder; `V` or the pedal button sustains; `Z` and `X` move the computer keys by an octave.
 
+## Fingers
+
+Every lesson starts by showing where the fingers go, on the computer keyboard, on a touch screen or on a real instrument. Piano fingerings are written with each lesson in `src/learn/lessons.ts`; on the guitar they come from the fret and from the chord table in `src/learn/fingers.ts`. Songs made in the editor have no fingering.
+
 ## Art
 
 `public/art` holds the piano and guitar, generated with Google Flow and cut out so that the shadow stays translucent over any color. The colors of each instrument are the tokens at the top of `src/style.css`.

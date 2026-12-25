@@ -11,6 +11,8 @@ interface Saved {
   notation: Notation
   instrument: InstrumentId
   locale: Locale
+  /** What the person plays on, which changes where the fingers go. */
+  hands: 'computer' | 'touch' | 'real'
   /** Manual sound delay adjustment, in seconds. */
   offset: number
 }
@@ -30,7 +32,7 @@ function load(): State {
   const locale = browserLocale()
   const first = createSong(messages[locale].firstSong)
   const initial: State = {
-    songs: [first], currentId: first.id, notation: locale === 'en' ? 'letters' : 'solfege', instrument: 'piano', locale, offset: 0, view: 'learn',
+    songs: [first], currentId: first.id, notation: locale === 'en' ? 'letters' : 'solfege', instrument: 'piano', locale, offset: 0, hands: globalThis.matchMedia?.('(pointer: coarse)').matches ? 'touch' : 'computer', view: 'learn',
     progress: { xp: 0, streak: 0, lastDay: '', stars: {} },
   }
   try {

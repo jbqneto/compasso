@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react'
 import { chordName, noteName, type Note } from '../core/music'
 import { parseNotation } from '../core/notation'
 import type { Result } from '../core/rhythmGame'
-import { finishLesson, useMessages, useNoteNames } from '../core/store'
+import { finishLesson, useMessages, useNoteNames, useStore } from '../core/store'
 import { instruments } from '../instruments'
 import type { Press } from '../instruments/instrument'
 import { useLiveNotes } from '../instruments/useLiveNotes'
 import { Icon } from '../ui/Icon'
 import { Highway } from './Highway'
 import { lessonSong, type Lesson } from './lessons'
+import { Position } from './Position'
 import { ResultPanel } from './ResultPanel'
 
 /** A goal is a note, a chord symbol or notes together. */
@@ -43,6 +44,8 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
   const text = all.lessons[lesson.id]
   const song = useMemo(() => lessonSong(lesson, text.song), [lesson, text])
   const [queue, setQueue] = useState(() => buildSteps(lesson))
+  const hands = useStore((s) => s.hands)
+  const [placed, setPlaced] = useState(false)
   const [done, setDone] = useState(0)
   const [answer, setAnswer] = useState<'correct' | 'wrong' | null>(null)
   const [played, setPlayed] = useState<Press | null>(null)
@@ -101,6 +104,7 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
     )
   if (!step) return <Highway key={round} song={song} instrument={lesson.instrument} level={lesson.level} onClose={onClose} onFinish={finish} />
 
+  const fingers = step.goal.flatMap((g) => (lesson.instrument === 'piano' && hands !== 'touch' ? song.notes.find((n) => n.instrument === 'piano' && n.pitch === g.pitch)?.finger ?? [] : []))
   const showGoal = step.kind === 'meet' || (answer === 'wrong' && step.kind === 'find')
   const pending = step.goal.find((n) => n.chord || !found.includes(n.pitch)) ?? step.goal[0]
   const mark = answer === 'correct' && played ? { press: played, kind: 'correct' as const }
@@ -116,8 +120,9 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
         </div>
       </header>
 
+      {!placed ? <Position lesson={lesson} song={song} onReady={() => setPlaced(true)} /> : <>
       <div className="prompt" key={`${step.kind}-${done}-${queue.length}`}>
-        {step.kind === 'meet' && <><h2>{m.meet(step.goal.length > 1)} <em>{nameOf(step.goal)}</em>. {m.meetEnd}</h2><p>{text.tip}</p></>}
+        {step.kind === 'meet' && <><h2>{m.meet(step.goal.length > 1)} <em>{nameOf(step.goal)}</em>. {m.meetEnd}</h2><p>{text.tip}{fingers.length > 0 && <> <strong>{m.fingers(fingers)}</strong></>}</p></>}
         {step.kind === 'find' && <><h2>{m.find} <em>{nameOf(step.goal)}</em></h2><p>{step.goal.length > 1 ? m.findMany : m.findOne}</p></>}
         {step.kind === 'listen' && (
           <>
@@ -150,6 +155,7 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
           </>
         )}
       </footer>
+      </>}
     </section>
   )
 }

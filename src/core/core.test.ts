@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { instruments } from '../instruments'
 import { chordShape } from '../instruments/guitar'
 import { frequency, guitarTone, pianoTone } from '../instruments/synth'
+import { CHORD_FINGERS, startingHand } from '../learn/fingers'
 import { lessons, lessonSong } from '../learn/lessons'
 import { addSong } from './commands'
 import { endOf, parsePitch } from './music'
@@ -175,5 +176,31 @@ describe('agent code', () => {
     expect(readCode(code('ws://localhost:4797@evil.example'))).toBeUndefined()
     expect(readCode(code('wss://evil.example'))).toBeUndefined()
     expect(readCode('hello')).toBeUndefined()
+  })
+})
+
+describe('fingers', () => {
+  it('gives every piano note a finger the hand can reach', () => {
+    for (const lesson of lessons.filter((l) => l.fingers)) {
+      const notes = lessonSong(lesson, '').notes.filter((n) => n.instrument === lesson.instrument)
+      expect(lesson.fingers!.replaceAll(' ', ''), lesson.id).toHaveLength(notes.length)
+      if (lesson.instrument !== 'piano') continue
+      for (const a of notes) for (const b of notes) {
+        if (a.start === b.start && a.pitch < b.pitch) expect(a.finger!, lesson.id).toBeLessThan(b.finger!)
+      }
+    }
+  })
+  it('finds the starting position from the notes', () => {
+    const hand = (id: string) => {
+      const { keys, moves } = startingHand(lessonSong(lessons.find((l) => l.id === id)!, '').notes)
+      return [Object.fromEntries(keys), moves]
+    }
+    expect(hand('p1')).toEqual([{ 1: 60, 2: 62, 3: 64, 4: 65, 5: 67 }, false])
+    expect(hand('p6')).toEqual([{ 1: 62, 2: 64, 3: 66, 4: 67, 5: 69 }, false])
+    expect(hand('p3')).toEqual([{ 1: 60, 4: 67, 5: 69 }, true])
+  })
+  it('puts a finger on every fretted string of the chords, and only there', () => {
+    for (const [chord, fingers] of Object.entries(CHORD_FINGERS))
+      expect(chordShape(chord).map((fret) => !!fret), chord).toEqual([...fingers].map((f) => f !== '-'))
   })
 })

@@ -217,11 +217,19 @@ export class Stage {
     c.beginPath()
     c.roundRect(left + 2, top, width - 4, bottom - top, Math.min(8, width / 4))
     c.fill()
-    if (!playing) this.label(c, target.label, left + width / 2, bottom - 13, 17, width)
+    if (playing) return
+    this.label(c, target.label, left + width / 2, bottom - 13, 17, width)
+    if (!target.finger) return
+    const radius = Math.min(13, width * 0.34)
+    c.fillStyle = '#1b100c'
+    c.beginPath()
+    c.arc(left + width / 2, bottom - 26 - radius, radius, 0, Math.PI * 2)
+    c.fill()
+    this.label(c, String(target.finger), left + width / 2, bottom - 25 - radius, 16, width, '#fff1dc')
   }
 
-  private label(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, width: number) {
-    c.fillStyle = '#1b100c'
+  private label(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, width: number, color = '#1b100c') {
+    c.fillStyle = color
     c.font = `800 ${Math.min(size, (width * 1.7) / Math.max(3, text.length))}px "DM Sans Variable", sans-serif`
     c.fillText(text, x, y)
   }

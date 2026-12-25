@@ -6,6 +6,7 @@ import { setState, useMessages, useNoteNames, useStore } from '../core/store'
 import { instruments } from '../instruments'
 import { useKeys } from '../instruments/useKeys'
 import { Icon } from '../ui/Icon'
+import { startingHand } from './fingers'
 import { levels, type LevelId } from './levels'
 import { roadWidth, Stage } from './stage'
 
@@ -33,6 +34,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
   const names = useNoteNames()
   const all = useMessages()
   const m = all.highway
+  const hands = useStore((s) => s.hands)
   const offset = useStore((s) => s.offset)
   const { speed, window: tolerance, approach } = levels[level]
   const [phase, setPhase] = useState<'ready' | 'playing' | 'paused'>('ready')
@@ -59,6 +61,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
           time: note.start * secondsPerBeat,
           duration: note.duration * secondsPerBeat,
           lane: laneIndex.get(lane)!,
+          finger: instrument === 'piano' ? note.finger : undefined,
           label: fret ? `${name} ${m.fret(fret)}` : name,
           color: colorOf(lanes[laneIndex.get(lane)!].chord ? lanes[laneIndex.get(lane)!].pitch : pitches[0]),
           pitches,
@@ -68,9 +71,10 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
       .sort((a, b) => a.time - b.time)
     const end = endOf(song.notes)
     const beats = Array.from({ length: Math.ceil(end) + 1 }, (_, i) => ({ time: i * secondsPerBeat, strong: i % song.beatsPerBar === 0 }))
-    return { game: new RhythmGame(targets, tolerance), lanes, backing, beats, end, lastTime: Math.max(...targets.map((t) => t.time + t.duration)) }
+    const hand = instrument === 'piano' ? startingHand(played.filter((n) => n.finger)).keys : new Map<number, number>()
+    return { game: new RhythmGame(targets, tolerance), lanes, fingerOn: new Map([...hand].map(([finger, pitch]) => [pitch, finger])), backing, beats, end, lastTime: Math.max(...targets.map((t) => t.time + t.duration)) }
   }, [song, instrument, names, m, secondsPerBeat, tolerance])
-  const { game, lanes } = setup
+  const { game, lanes, fingerOn } = setup
   const look = instruments[instrument].road
 
   const songTime = () => now() - outputDelay() - offset - startAt.current
@@ -212,7 +216,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
         {phase !== 'playing' && (
           <div className="road-cover">
             <h2>{phase === 'ready' ? m.ready : m.paused}</h2>
-            <p>{all.levels[level].about} {m.help}</p>
+            <p>{all.levels[level].about} {m.help} {fingerOn.size > 0 && hands !== 'touch' && m.fingers}</p>
             <div className="row">
               <button className="primary" autoFocus onClick={phase === 'ready' ? start : resume}><Icon name="play" />{phase === 'ready' ? m.start : m.resume}</button>
               {phase === 'paused' && <button className="secondary" onClick={onClose}>{m.exit}</button>}
@@ -235,6 +239,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
             onPointerCancel={() => release(i)}
             onPointerLeave={() => heldLanes.current.has(i) && release(i)}
           >
+            {fingerOn.has(lane.pitch) && <b className="finger">{fingerOn.get(lane.pitch)}</b>}
             <kbd>{lane.keyLabel}</kbd>
             <span className="key-name">{lane.chord ? chordName(lane.chord, names) : noteName(lane.pitch, names)}</span>
           </button>
