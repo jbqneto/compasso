@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clickEvents, now, noteEvents, outputDelay, pauseAudio, playNote, player, prepare, resumeAudio, schedule, unlockAudio } from '../core/audio'
-import { chordName, colorOf, endOf, noteName, type InstrumentId, type Song } from '../core/music'
+import { chordName, colorOf, endOf, isBlack, noteName, type InstrumentId, type Song } from '../core/music'
 import { RhythmGame, type Quality, type Result } from '../core/rhythmGame'
 import { setState, useMessages, useNoteNames, useStore } from '../core/store'
 import { instruments } from '../instruments'
@@ -42,6 +42,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
   const stage = useRef<Stage>(null)
   const held = useRef(new Map<number, () => void>())
   const heldLanes = useRef(new Set<number>())
+  const pads = useRef<HTMLDivElement>(null)
   const cancel = useRef<() => void>(undefined)
   const startAt = useRef(0)
   const starting = useRef(false)
@@ -70,6 +71,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
     return { game: new RhythmGame(targets, tolerance), lanes, backing, beats, end, lastTime: Math.max(...targets.map((t) => t.time + t.duration)) }
   }, [song, instrument, names, m, secondsPerBeat, tolerance])
   const { game, lanes } = setup
+  const look = instruments[instrument].road
 
   const songTime = () => now() - outputDelay() - offset - startAt.current
   const finish = useRef(onFinish)
@@ -81,13 +83,13 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
   useEffect(() => {
     player.stop()
     const element = canvas.current!
-    stage.current = new Stage(element)
-    const measure = () => setRoad(roadWidth(element.clientWidth, lanes.length))
+    stage.current = new Stage(element, look)
+    const measure = () => setRoad(roadWidth(element.clientWidth, lanes.length, look))
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [lanes.length])
+  }, [lanes.length, look])
 
   useEffect(() => {
     let frame = 0
@@ -150,6 +152,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
 
   function press(lane: number) {
     heldLanes.current.add(lane)
+    pads.current?.children[lane].setAttribute('data-on', '')
     if (phase !== 'playing') return
     const hit = game.press(lane, songTime())
     held.current.get(lane)?.()
@@ -157,7 +160,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
       const stops = hit.target.pitches.map((pitch, i) =>
         playNote({ instrument, pitch }, now() + i * instruments[instrument].strum, undefined, 0.75 / Math.sqrt(hit.target.pitches.length)))
       held.current.set(lane, () => stops.forEach((stop) => stop()))
-      stage.current?.hit(lane, lanes.length, hit.target.color, hit.quality === 'perfect')
+      stage.current?.hit(lane, lanes, hit.target.color, hit.quality === 'perfect')
       refresh(hit.quality)
     } else {
       const { pitch, chord } = lanes[lane]
@@ -168,6 +171,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
 
   function release(lane: number) {
     heldLanes.current.delete(lane)
+    pads.current?.children[lane].removeAttribute('data-on')
     held.current.get(lane)?.()
     held.current.delete(lane)
   }
@@ -188,7 +192,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
   )
 
   return (
-    <section className="highway" aria-label={m.label(song.title)}>
+    <section className="highway" data-road={look} aria-label={m.label(song.title)}>
       <header className="hud">
         <button className="icon-button" onClick={onClose} aria-label={m.leave}><Icon name="close" /></button>
         <div className="hud-title"><strong>{song.title}</strong><span>{all.levels[level].name} · {all.instruments[instrument]}</span></div>
@@ -220,18 +224,19 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
           </div>
         )}
       </div>
-      <div className="pads" style={{ width: road }}>
+      <div className="pads" ref={pads} style={{ width: road }}>
         {lanes.map((lane, i) => (
           <button
             key={lane.id}
-            style={{ '--note': colorOf(lane.pitch) } as React.CSSProperties}
+            className={look === 'keys' ? `key ${isBlack(lane.pitch) ? 'black' : 'white'}` : 'pad'}
+            style={{ '--note': colorOf(lane.pitch), left: `${lane.left * 100}%`, width: `${lane.width * 100}%` } as React.CSSProperties}
             onPointerDown={() => press(i)}
             onPointerUp={() => release(i)}
             onPointerCancel={() => release(i)}
             onPointerLeave={() => heldLanes.current.has(i) && release(i)}
           >
             <kbd>{lane.keyLabel}</kbd>
-            <span>{lane.chord ? chordName(lane.chord, names) : noteName(lane.pitch, names)}</span>
+            <span className="key-name">{lane.chord ? chordName(lane.chord, names) : noteName(lane.pitch, names)}</span>
           </button>
         ))}
       </div>

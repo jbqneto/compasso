@@ -12,7 +12,24 @@ const KEYS: [string, string][] = [
 ]
 const FIRST = 60
 const LAST = FIRST + KEYS.length - 1
+/** The 88 keys of a real piano, A0 to C8. */
+const LOWEST = 21
+const HIGHEST = 108
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
+
+/** White keys before each note of the octave, and how far black keys sit off the gap between them, as on a real keyboard. */
+const WHITES = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]
+const NUDGE: Record<number, number> = { 1: -0.1, 3: 0.1, 6: -0.13, 8: 0, 10: 0.13 }
+const BLACK_WIDTH = 0.58
+const whitesBefore = (pitch: number) => Math.floor(pitch / 12) * 7 + WHITES[pitch % 12]
+
+/** Position and width of a key between two white keys, as fractions of that stretch of keyboard. */
+function keyBox(pitch: number, from: number, to: number) {
+  const total = whitesBefore(to) - whitesBefore(from) + 1
+  const start = whitesBefore(pitch) - whitesBefore(from)
+  if (!isBlack(pitch)) return { left: start / total, width: 1 / total }
+  return { left: (start + 1 + NUDGE[pitch % 12] - BLACK_WIDTH / 2) / total, width: BLACK_WIDTH / total }
+}
 
 function voicing({ pitch, chord }: Press): number[] {
   if (!chord) return [pitch]
@@ -40,23 +57,30 @@ function arrange(notes: Note[]) {
     }
     return [...byKey].map(([key, group]) => ({ lane: String(key), note, pitches: group }))
   })
-  const lanes: Lane[] = [...new Set(placed.map((p) => Number(p.lane)))]
-    .sort((a, b) => a - b)
-    .map((pitch) => ({ id: String(pitch), pitch, code: KEYS[pitch - FIRST][0], keyLabel: KEYS[pitch - FIRST][1] }))
+  // Every key is there, not only the ones the song uses, so finding the right one is part of the game.
+  const lanes: Lane[] = KEYS.map(([code, keyLabel], i) => ({ id: String(FIRST + i), pitch: FIRST + i, code, keyLabel, ...keyBox(FIRST + i, FIRST, LAST) }))
   return { lanes, placed }
 }
 
-function PianoSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProps) {
+/** Closer to the edge of the key is louder, like the leverage of a real one. Pens report their own pressure. */
+function touch(e: React.PointerEvent) {
+  if (e.pointerType === 'pen' && e.pressure) return Math.max(0.2, e.pressure)
+  const box = e.currentTarget.getBoundingClientRect()
+  return 0.3 + 0.7 * Math.min(1, Math.max(0, (e.clientY - box.top) / box.height))
+}
+
+function PianoSurface({ names, onPlay, onRelease, onPedal, sounding, mark }: SurfaceProps) {
   const m = useMessages().piano
   const [pressed, setPressed] = useState<ReadonlySet<number>>(new Set())
   const [octave, setOctave] = useState(0)
+  const [pedal, setPedal] = useState(false)
   // A touch fires pointerenter right before pointerdown: without this, the note would sound twice.
   const down = useRef(new Set<number>())
-  const press = (pitch: number) => {
-    if (down.current.has(pitch)) return
+  const press = (pitch: number, velocity?: number) => {
+    if (down.current.has(pitch) || pitch < LOWEST || pitch > HIGHEST) return
     down.current.add(pitch)
     setPressed((s) => new Set(s).add(pitch))
-    onPlay({ pitch })
+    onPlay({ pitch, velocity })
   }
   const release = (pitch: number) => {
     down.current.delete(pitch)
@@ -69,71 +93,83 @@ function PianoSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProps
   }
   const changeOctave = (next: number) => {
     pressed.forEach(release)
-    setOctave(Math.max(-1, Math.min(1, next)))
+    setOctave(Math.max(-3, Math.min(2, next)))
+  }
+  const holdPedal = (on: boolean) => {
+    setPedal(on)
+    onPedal?.(on)
   }
   useKeys(
     (code) => {
-      if (code === 'KeyZ' || code === 'KeyX') changeOctave(octave + (code === 'KeyZ' ? -1 : 1))
+      if (code === 'KeyZ' || code === 'KeyX') return changeOctave(octave + (code === 'KeyZ' ? -1 : 1)), true
+      if (code === 'KeyV') return holdPedal(true), true
       const pitch = pitchOf(code)
       if (pitch !== null) press(pitch)
-      return pitch !== null || code === 'KeyZ' || code === 'KeyX'
+      return pitch !== null
     },
     (code) => {
+      if (code === 'KeyV') holdPedal(false)
       const pitch = pitchOf(code)
       if (pitch !== null) release(pitch)
     },
   )
 
   const target = mark ? voicing(mark.press) : []
-  // On narrow screens the keyboard does not fit: follow the requested key or the chosen octave.
+  // The 88 keys keep their real proportions, so they rarely fit: follow the requested key or the chosen octave.
   const keyboard = useRef<HTMLDivElement>(null)
   const center = target[0] ?? FIRST + octave * 12 + 5
   useEffect(() => {
     const box = keyboard.current!
-    const key = box.children[center - 48] as HTMLElement | undefined
-    if (key) box.scrollTo({ left: key.offsetLeft - box.clientWidth / 2 + key.offsetWidth / 2 })
+    const { left } = keyBox(center, LOWEST, HIGHEST)
+    box.scrollTo({ left: left * box.scrollWidth - box.clientWidth / 2 })
   }, [center])
 
   return (
     <div className="piano-wrap">
       <div className="piano" ref={keyboard} role="group" aria-label={m.label}>
-        {range(48, 84).map((pitch) => {
-          const key = KEYS[pitch - FIRST - octave * 12]
-          return (
-            <button
-              key={pitch}
-              className={`key ${isBlack(pitch) ? 'black' : 'white'}`}
-              data-on={pressed.has(pitch) || sounding?.has(pitch) || undefined}
-              data-mark={target.includes(pitch) ? mark?.kind : undefined}
-              style={{ '--note': colorOf(pitch) } as React.CSSProperties}
-              aria-label={`${noteName(pitch, names)} ${Math.floor(pitch / 12) - 1}`}
-              onPointerDown={(e) => {
-                e.currentTarget.releasePointerCapture(e.pointerId)
-                press(pitch)
-              }}
-              onPointerEnter={(e) => e.buttons === 1 && press(pitch)}
-              onPointerUp={() => release(pitch)}
-              onPointerLeave={() => down.current.has(pitch) && release(pitch)}
-              onPointerCancel={() => release(pitch)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.repeat && press(pitch)}
-              onKeyUp={(e) => e.key === 'Enter' && release(pitch)}
-            >
-              <span className="key-name">{noteName(pitch, names)}</span>
-              {key && <kbd>{key[1]}</kbd>}
-            </button>
-          )
-        })}
+        <div className="keys">
+          {range(LOWEST, HIGHEST).map((pitch) => {
+            const key = KEYS[pitch - FIRST - octave * 12]
+            const { left, width } = keyBox(pitch, LOWEST, HIGHEST)
+            const octaveNumber = Math.floor(pitch / 12) - 1
+            return (
+              <button
+                key={pitch}
+                className={`key ${isBlack(pitch) ? 'black' : 'white'}`}
+                data-on={pressed.has(pitch) || sounding?.has(pitch) || undefined}
+                data-mark={target.includes(pitch) ? mark?.kind : undefined}
+                style={{ '--note': colorOf(pitch), left: `${left * 100}%`, width: `${width * 100}%` } as React.CSSProperties}
+                aria-label={`${noteName(pitch, names)} ${octaveNumber}`}
+                onPointerDown={(e) => {
+                  e.currentTarget.releasePointerCapture(e.pointerId)
+                  press(pitch, touch(e))
+                }}
+                onPointerEnter={(e) => e.buttons === 1 && press(pitch, touch(e))}
+                onPointerUp={() => release(pitch)}
+                onPointerLeave={() => down.current.has(pitch) && release(pitch)}
+                onPointerCancel={() => release(pitch)}
+                onKeyDown={(e) => e.key === 'Enter' && !e.repeat && press(pitch)}
+                onKeyUp={(e) => e.key === 'Enter' && release(pitch)}
+              >
+                {key && <kbd>{key[1]}</kbd>}
+                <span className="key-name">{noteName(pitch, names)}{pitch % 12 === 0 && <sub>{octaveNumber}</sub>}</span>
+              </button>
+            )
+          })}
+        </div>
       </div>
-      <p className="hint">
-        <button className="link" onClick={() => changeOctave(octave - 1)} disabled={octave === -1}><kbd>Z</kbd> {m.down}</button>
-        <button className="link" onClick={() => changeOctave(octave + 1)} disabled={octave === 1}><kbd>X</kbd> {m.up}</button>
-      </p>
+      <div className="piano-foot">
+        <button className="secondary" onClick={() => changeOctave(octave - 1)} disabled={octave === -3}><kbd>Z</kbd> {m.down}</button>
+        <button className="pedal" aria-pressed={pedal} onClick={() => holdPedal(!pedal)}><i /><span>{m.pedal} <kbd>V</kbd></span></button>
+        <button className="secondary" onClick={() => changeOctave(octave + 1)} disabled={octave === 2}><kbd>X</kbd> {m.up}</button>
+        <p className="hint">{m.help}</p>
+      </div>
     </div>
   )
 }
 
 export const piano: Instrument = {
-  id: 'piano', release: 0.09, strum: 0, synthesize: pianoTone,
-  recordings: ['A1', 'D#2', 'A2', 'C3', 'D#3', 'A3', 'C4', 'D#4', 'F#4', 'A4', 'C5', 'D#5', 'A5', 'D#6', 'A6'],
+  id: 'piano', road: 'keys', release: 0.09, strum: 0, synthesize: pianoTone,
+  recordings: ['A0', 'D#1', 'A1', 'D#2', 'A2', 'C3', 'D#3', 'A3', 'C4', 'D#4', 'F#4', 'A4', 'C5', 'D#5', 'A5', 'D#6', 'A6', 'D#7', 'A7'],
   voicing, arrange, Surface: PianoSurface,
 }

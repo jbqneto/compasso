@@ -52,6 +52,9 @@ function locate(pitch: number, busy: Set<number>): { string: number; fret: numbe
   return null
 }
 
+const sideBySide = (lanes: Omit<Lane, 'left' | 'width'>[]): Lane[] =>
+  lanes.map((lane, i) => ({ ...lane, left: i / lanes.length, width: 1 / lanes.length }))
+
 function arrange(notes: Note[]): { lanes: Lane[]; placed: LaneNote[] } {
   if (notes.some((n) => n.chord)) {
     const names = [...new Set(notes.flatMap((n) => n.chord ?? []))]
@@ -63,7 +66,7 @@ function arrange(notes: Note[]): { lanes: Lane[]; placed: LaneNote[] } {
     })
     lanes.sort((a, b) => CHORD_KEYS.findIndex((k) => k[0] === a.code) - CHORD_KEYS.findIndex((k) => k[0] === b.code))
     const known = new Set(lanes.map((l) => l.id))
-    return { lanes, placed: notes.flatMap((note) => (note.chord && known.has(note.chord) ? [{ lane: note.chord, note, pitches: voicing(note) }] : [])) }
+    return { lanes: sideBySide(lanes), placed: notes.flatMap((note) => (note.chord && known.has(note.chord) ? [{ lane: note.chord, note, pitches: voicing(note) }] : [])) }
   }
   const busy = new Map<number, Set<number>>()
   const placed = notes.toSorted((a, b) => b.pitch - a.pitch).flatMap((note) => {
@@ -74,7 +77,7 @@ function arrange(notes: Note[]): { lanes: Lane[]; placed: LaneNote[] } {
     used.add(spot.string)
     return [{ lane: String(spot.string), note, pitches: [note.pitch], fret: spot.fret }]
   })
-  return { lanes: STRINGS.map((pitch, i) => ({ id: String(i), pitch, code: `Key${STRING_KEYS[i]}`, keyLabel: STRING_KEYS[i] })), placed }
+  return { lanes: sideBySide(STRINGS.map((pitch, i) => ({ id: String(i), pitch, code: `Key${STRING_KEYS[i]}`, keyLabel: STRING_KEYS[i] }))), placed }
 }
 
 function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProps) {
@@ -158,6 +161,7 @@ function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProp
                   key={fret}
                   className="fret"
                   data-open={fret === 0 || undefined}
+                  data-dot={(string === 2 && [3, 5, 7].includes(fret)) || undefined}
                   data-held={held || undefined}
                   data-on={(active.has(pitch) && (held || !shape)) || undefined}
                   data-mark={spot ? mark?.kind : held && markedChord ? mark?.kind : undefined}
@@ -186,7 +190,7 @@ function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProp
 }
 
 export const guitar: Instrument = {
-  id: 'guitar', release: 0.14, strum: 0.016, synthesize: guitarTone,
+  id: 'guitar', road: 'strings', release: 0.14, strum: 0.016, synthesize: guitarTone,
   recordings: ['E2', 'G#2', 'B2', 'D3', 'F#3', 'G3', 'A3', 'B3', 'C#4', 'E4', 'G#4', 'B4', 'D#5', 'F#5', 'A5'],
   voicing, arrange, Surface: GuitarSurface,
 }

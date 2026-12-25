@@ -8,8 +8,8 @@ import { CHORDS } from '../instruments/guitar'
 const BEAT = 44
 const ROW = 17
 const HEAD = 34
-const HIGH = 88
-const LOW = 33
+const HIGH = 108
+const LOW = 21
 const ROWS = Array.from({ length: HIGH - LOW + 1 }, (_, i) => HIGH - i)
 
 interface Props {

@@ -95,7 +95,7 @@ describe('recordings', () => {
   it.each(Object.values(instruments))('$id: files exist and cover the range without stretching too far', ({ id, recordings }) => {
     for (const name of recordings) expect(files).toContain(`/public/sounds/${id}/${name.replace('#', 's')}.mp3`)
     const roots = recordings.map(parsePitch)
-    const [low, high] = id === 'piano' ? [36, 93] : [40, 81]
+    const [low, high] = id === 'piano' ? [21, 108] : [40, 81]
     for (let pitch = low; pitch <= high; pitch++) expect(Math.abs(nearest(pitch, roots) - pitch)).toBeLessThanOrEqual(3)
   })
 })

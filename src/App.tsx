@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { stopSong } from './core/commands'
 import { setState, useMessages, useStore } from './core/store'
 import { LETTER_NAMES, type InstrumentId } from './core/music'
@@ -6,6 +6,7 @@ import { Create } from './create/Create'
 import type { Locale } from './i18n/messages'
 import { Learn } from './learn/Learn'
 import { AgentDialog } from './ui/AgentDialog'
+import { switchTo } from './ui/switchTo'
 
 function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
@@ -26,6 +27,11 @@ export function App() {
   const m = all.app
   const firstThree = (names: readonly string[]) => [names[0], names[2], names[4]].join(' ')
   useEffect(() => { document.documentElement.lang = locale }, [locale])
+  // Each instrument has its own colors, all of them in the style sheet.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.instrument = instrument
+    document.querySelector('meta[name=theme-color]')!.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg'))
+  }, [instrument])
   return (
     <>
       <header className="site">
@@ -34,7 +40,7 @@ export function App() {
           Compasso
         </a>
         <Choice label={m.mode} value={view} options={[['learn', m.learn], ['create', m.create]]} onChange={go} />
-        <Choice<InstrumentId> label={m.instrument} value={instrument} options={[['piano', all.instruments.piano], ['guitar', all.instruments.guitar]]} onChange={(instrument) => setState({ instrument })} />
+        <Choice<InstrumentId> label={m.instrument} value={instrument} options={[['piano', all.instruments.piano], ['guitar', all.instruments.guitar]]} onChange={switchTo} />
         <Choice label={m.noteNames} value={notation} options={[['solfege', firstThree(all.solfege)], ['letters', firstThree(LETTER_NAMES)]]} onChange={(notation) => setState({ notation })} />
         <Choice<Locale> label={m.language} value={locale} options={[['en', 'EN'], ['pt-BR', 'PT']]} onChange={(locale) => setState({ locale })} />
         <AgentDialog />

@@ -140,7 +140,7 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
         )}
       </div>
 
-      {step.kind !== 'listen' && <Surface names={names} onPlay={onPlay} onRelease={live.release} mark={mark} sounding={new Set(found.length && step.goal.length > 1 ? found : [])} />}
+      {step.kind !== 'listen' && <Surface names={names} onPlay={onPlay} onRelease={live.release} onPedal={live.pedal} mark={mark} sounding={new Set(found.length && step.goal.length > 1 ? found : [])} />}
 
       <footer className="feedback" data-answer={answer ?? undefined} aria-live="polite">
         {answer && (

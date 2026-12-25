@@ -18,16 +18,19 @@ async function load(id: InstrumentId) {
 /** Removes the leading silence, which would delay the note, and evens out the volume across recordings. */
 function trim(source: AudioBuffer): AudioBuffer {
   const { sampleRate } = source
-  const data = source.getChannelData(0)
+  const channels = Array.from({ length: source.numberOfChannels }, (_, i) => source.getChannelData(i))
   let peak = 0
-  for (const v of data) peak = Math.max(peak, Math.abs(v))
+  for (const data of channels) for (const v of data) peak = Math.max(peak, Math.abs(v))
   const attack = Math.floor(sampleRate * 0.003)
-  const from = Math.max(0, data.findIndex((v) => Math.abs(v) > peak * 0.1) - attack)
-  const out = data.slice(from, from + MAX_SECONDS * sampleRate)
-  const fade = Math.min(out.length, sampleRate * 0.15)
-  for (let i = 0; i < out.length; i++) out[i] *= (0.9 / (peak || 1)) * Math.min(1, i / attack, (out.length - i) / fade)
-  const buffer = new AudioBuffer({ length: out.length, sampleRate })
-  buffer.copyToChannel(out, 0)
+  const from = Math.max(0, Math.min(...channels.map((data) => data.findIndex((v) => Math.abs(v) > peak * 0.1)).filter((i) => i >= 0)) - attack)
+  const length = Math.min(source.length - from, MAX_SECONDS * sampleRate)
+  const fade = Math.min(length, sampleRate * 0.15)
+  const buffer = new AudioBuffer({ length, sampleRate, numberOfChannels: channels.length })
+  channels.forEach((data, channel) => {
+    const out = data.slice(from, from + length)
+    for (let i = 0; i < length; i++) out[i] *= (0.9 / (peak || 1)) * Math.min(1, i / attack, (length - i) / fade)
+    buffer.copyToChannel(out, channel)
+  })
   return buffer
 }
 

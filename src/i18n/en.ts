@@ -18,7 +18,8 @@ export const en = {
   },
   learn: {
     title: 'Learn by playing',
-    intro: (place: 'piano' | 'guitar') => `Each note on the staff is a lesson: you meet the sound, find it on the ${place === 'piano' ? 'keyboard' : 'fretboard'} and play a song on the highway. Start at the level that suits you.`,
+    path: 'Your path', other: (name: string) => `Switch to ${name.toLowerCase()}`, begin: (lesson: string) => `Play: ${lesson}`,
+    intro: (place: 'piano' | 'guitar') => `Each ${place === 'piano' ? 'key' : 'fret'} on the path is a lesson: you meet the sound, find it on the ${place === 'piano' ? 'keyboard' : 'fretboard'} and play a whole song.`,
     locked: 'locked',
     stars: (n: number) => `${n} of 3 stars`,
     yourSongs: 'Play your songs on the highway',
@@ -65,7 +66,7 @@ export const en = {
     remove: (name: string) => `${name}: click to remove`,
     note: (name: string, beat: number, duration: number) => `${name}, beat ${beat}, duration ${duration}. Click to remove.`,
   },
-  piano: { label: 'Piano keyboard', down: 'octave down', up: 'octave up' },
+  piano: { label: 'Piano keyboard', down: 'octave down', up: 'octave up', pedal: 'Sustain pedal', help: 'Press near the edge of a key to play louder, near the top to play softer.' },
   guitar: {
     chords: 'Chords', open: 'open strings', fretboard: 'Guitar fretboard',
     spot: (string: number, fret: number) => `string ${string}, ${fret ? `fret ${fret}` : 'open'}`,

@@ -1,16 +1,16 @@
 import { useEffect, useRef } from 'react'
 
-/** Five staff lines that vibrate like strings when the pointer crosses them. */
+/** The six guitar strings over the lesson path. They vibrate when the pointer crosses them. */
 export function Strings() {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = ref.current!
     const host = canvas.parentElement!
-    const strings = Array.from({ length: 5 }, () => ({ amplitude: 0, at: 0.5, phase: 0 }))
+    const strings = Array.from({ length: 6 }, () => ({ amplitude: 0, at: 0.5, phase: 0 }))
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     let frame = 0
     let lastY = 0
-    const lineY = (i: number, h: number) => h * (0.18 + i * 0.16)
+    const lineY = (i: number, h: number) => h * (0.1 + i * 0.16)
 
     const draw = () => {
       const ratio = Math.min(2, devicePixelRatio)
@@ -26,8 +26,8 @@ export function Strings() {
         const swing = Math.sin(string.phase) * string.amplitude
         const base = lineY(i, h)
         const glow = Math.min(1, string.amplitude / 9)
-        c.strokeStyle = `rgba(${170 - glow * 50},${176 + glow * 44},${230 - glow * 20},${0.26 + glow * 0.6})`
-        c.lineWidth = 1.25
+        c.strokeStyle = `rgba(${232 + glow * 23},${214 + glow * 30},${176 + glow * 50},${0.72 + glow * 0.28})`
+        c.lineWidth = 1.2 + i * 0.6
         c.beginPath()
         c.moveTo(0, base)
         c.quadraticCurveTo(string.at * w, base + swing * 2, w, base)

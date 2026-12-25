@@ -4,14 +4,17 @@ import type { Result } from '../core/rhythmGame'
 import { setState, useMessages, useStore } from '../core/store'
 import { Icon } from '../ui/Icon'
 import { Strings } from '../ui/Strings'
+import { switchTo } from '../ui/switchTo'
 import { Highway } from './Highway'
 import { LessonPlayer } from './LessonPlayer'
 import { lessons, type Lesson } from './lessons'
 import { levelIds, type LevelId } from './levels'
 import { ResultPanel } from './ResultPanel'
 
-/** Height of each lesson on the staff, like notes of a melody. */
-const HEIGHTS = [66, 50, 34, 58, 42, 26, 50, 34, 18]
+/** On the piano path, the lessons that have a black key to their right. */
+const SHARPS = [0, 1, 3, 4, 5, 7]
+/** On the guitar path, the string each lesson sits on. */
+const STRINGS = [4, 3, 1, 4, 2, 1, 3, 2, 0]
 
 export function Learn() {
   const m = useMessages()
@@ -26,39 +29,53 @@ export function Learn() {
 
   const path = lessons.filter((l) => l.instrument === instrument)
   const mine = songs.filter((s) => s.notes.length)
+  const isLocked = (lesson: Lesson) => {
+    const before = path[path.indexOf(lesson) - 1]
+    return before?.level === lesson.level && !stars[before.id]
+  }
+  const next = path.find((l) => !stars[l.id] && !isLocked(l)) ?? path[0]
+  const other = instrument === 'piano' ? 'guitar' : 'piano'
   return (
     <div className="learn">
-      <div className="intro">
-        <h1>{m.learn.title}</h1>
-        <p>{m.learn.intro(instrument)}</p>
-      </div>
+      <section className="hero">
+        <h1>{m.instruments[instrument]}</h1>
+        <img className="hero-art" src={`${import.meta.env.BASE_URL}art/${instrument}.webp`} alt="" />
+        <div className="hero-text">
+          <strong>{m.learn.title}</strong>
+          <p>{m.learn.intro(instrument)}</p>
+          <button className="primary" onClick={() => setOpen(next)}><Icon name="play" />{m.learn.begin(m.lessons[next.id].title)}</button>
+        </div>
+        <button className="hero-other" onClick={() => switchTo(other)} aria-label={m.learn.other(m.instruments[other])}>
+          <img src={`${import.meta.env.BASE_URL}art/${other}.webp`} alt="" />
+          <span>{m.instruments[other]}</span>
+        </button>
+      </section>
 
-      <div className="staff" key={instrument}>
-        <Strings />
-        {levelIds.map((level, bar) => (
-          <section className="measure" key={level} aria-labelledby={`level-${level}`}>
+      <section className="path" aria-label={m.learn.path}>
+        {instrument === 'guitar' && <Strings />}
+        {levelIds.map((level) => (
+          <section className="stretch" key={level} aria-labelledby={`level-${level}`}>
             <h2 id={`level-${level}`}>{m.levels[level].name}</h2>
             <ol>
-              {path.filter((l) => l.level === level).map((lesson, i, all) => {
-                const locked = i > 0 && !stars[all[i - 1].id]
+              {path.filter((l) => l.level === level).map((lesson) => {
+                const index = path.indexOf(lesson)
+                const locked = isLocked(lesson)
                 const won = stars[lesson.id] ?? 0
-                const index = bar * 3 + i
                 const { title, song } = m.lessons[lesson.id]
                 return (
-                  <li key={lesson.id} style={{ '--y': HEIGHTS[index], '--i': index } as React.CSSProperties}>
-                    <button className="note" disabled={locked} data-state={locked ? 'locked' : won ? 'done' : 'open'} onClick={() => setOpen(lesson)}
+                  <li key={lesson.id} data-sharp={SHARPS.includes(index) || undefined} style={{ '--string': STRINGS[index] } as React.CSSProperties}>
+                    <button className="step" disabled={locked} data-state={locked ? 'locked' : won ? 'done' : lesson === next ? 'next' : 'open'} onClick={() => setOpen(lesson)}
                       aria-label={`${title}${locked ? `, ${m.learn.locked}` : won ? `, ${m.learn.stars(won)}` : ''}`}>
-                      <Icon name={locked ? 'lock' : won ? 'star' : 'play'} />
-                      {won > 0 && <b>{won}</b>}
+                      <span className="step-mark"><Icon name={locked ? 'lock' : won ? 'star' : 'play'} />{won > 0 && <b>{won}</b>}</span>
+                      <span className="step-text"><strong>{title}</strong><small>{song}</small></span>
                     </button>
-                    <span className="note-label"><strong>{title}</strong><small>{song}</small></span>
                   </li>
                 )
               })}
             </ol>
           </section>
         ))}
-      </div>
+      </section>
 
       <section className="library">
         <h2>{m.learn.yourSongs}</h2>

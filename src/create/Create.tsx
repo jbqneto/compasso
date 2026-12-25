@@ -79,7 +79,7 @@ export function Create() {
     pressed.current.delete(key)
     if (!recording || from === undefined || snap(from) < 0) return
     const start = snap(from)
-    taken.current.push({ id: newId(), instrument, start, duration: Math.max(GRID, snap(player.beat()) - start), ...press })
+    taken.current.push({ id: newId(), instrument, start, duration: Math.max(GRID, snap(player.beat()) - start), pitch: press.pitch, ...(press.chord && { chord: press.chord }) })
   }
 
   async function record() {
@@ -188,7 +188,7 @@ export function Create() {
 
       <p className="message" role="status">{message}</p>
       <Roll song={song} instrument={instrument} names={names} attempt={attempt} />
-      <Surface names={names} onPlay={onPlay} onRelease={onRelease} sounding={sounding} />
+      <Surface names={names} onPlay={onPlay} onRelease={onRelease} onPedal={live.pedal} sounding={sounding} />
     </div>
   )
 }

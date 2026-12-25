@@ -63,12 +63,14 @@ export async function prepare(notes: Pick<Note, 'instrument' | 'pitch' | 'chord'
     for (const pitch of instruments[instrument].voicing(press)) if (!recordingFor(instrument, pitch)) bufferFor(instrument, pitch)
 }
 
-export function playPitch(id: InstrumentId, pitch: number, when = now(), duration = Infinity, volume = 0.6): Stop {
+export function playPitch(id: InstrumentId, pitch: number, when = now(), duration = Infinity, volume = 0.6, velocity = 1): Stop {
   const ctx = audio()
   const recording = recordingFor(id, pitch)
   const source = new AudioBufferSourceNode(ctx, { buffer: recording?.buffer ?? bufferFor(id, pitch), playbackRate: recording?.rate ?? 1 })
   const gain = new GainNode(ctx, { gain: volume })
-  source.connect(gain).connect(output)
+  // A softer touch is also darker, not only quieter.
+  const tone = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: Math.min(18000, 700 * 26 ** velocity * (1 + pitch / 128)) })
+  source.connect(tone).connect(gain).connect(output)
   source.start(when)
   const release = (at: number) => {
     gain.gain.setTargetAtTime(0, at, instruments[id].release)
@@ -86,11 +88,11 @@ export function playPitch(id: InstrumentId, pitch: number, when = now(), duratio
 }
 
 /** Plays a note or a chord the way each instrument does (the guitar strums lightly). */
-export function playNote(note: Pick<Note, 'instrument' | 'pitch' | 'chord'>, when = now(), duration = Infinity, volume = 0.6): Stop {
+export function playNote(note: Pick<Note, 'instrument' | 'pitch' | 'chord'>, when = now(), duration = Infinity, volume = 0.6, velocity = 1): Stop {
   const { voicing, strum } = instruments[note.instrument]
   const pitches = voicing(note)
   const level = volume / Math.sqrt(pitches.length)
-  const stops = pitches.map((pitch, i) => playPitch(note.instrument, pitch, when + i * strum, duration, level))
+  const stops = pitches.map((pitch, i) => playPitch(note.instrument, pitch, when + i * strum, duration, level, velocity))
   return () => stops.forEach((stop) => stop())
 }
 

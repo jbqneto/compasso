@@ -69,8 +69,16 @@ The bridge from npm listens on port 4797 on every network interface, protected b
 
 The site trims the leading silence and evens out the volume. The credits in the footer are required by the licenses. If the recordings do not load, a synthesized sound takes over.
 
+## Piano
+
+The keyboard has the 88 keys of a real one, in its proportions. Pressing near the edge of a key plays louder; `V` or the pedal button sustains; `Z` and `X` move the computer keys by an octave.
+
+## Art
+
+`public/art` holds the piano and guitar, generated with Google Flow and cut out so that the shadow stays translucent over any color. The colors of each instrument are the tokens at the top of `src/style.css`.
+
 ## Known limits
 
-- There are 15 recordings per instrument, at a single intensity; the other notes come from the nearest recording.
+- The recordings (19 for the piano, 15 for the guitar) have a single intensity; the other notes come from the nearest one. A softer touch lowers the volume and darkens the tone, but songs do not store intensity or pedal.
 - MusicXML: repeats play once and compressed `.mxl` files do not open.
 - There is no MIDI or microphone input.

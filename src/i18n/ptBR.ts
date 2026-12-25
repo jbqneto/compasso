@@ -19,7 +19,8 @@ export const ptBR: Messages = {
   },
   learn: {
     title: 'Aprenda tocando',
-    intro: (place) => `Cada nota da pauta é uma lição: você conhece o som, encontra no ${place === 'piano' ? 'teclado' : 'braço'} e toca uma música na pista. Comece pelo nível que combina com você.`,
+    path: 'Sua trilha', other: (name) => `Trocar para ${name.toLowerCase()}`, begin: (lesson) => `Tocar: ${lesson}`,
+    intro: (place) => `Cada ${place === 'piano' ? 'tecla' : 'casa'} da trilha é uma lição: você conhece o som, encontra no ${place === 'piano' ? 'teclado' : 'braço do violão'} e toca uma música inteira.`,
     locked: 'bloqueada',
     stars: (n) => `${n} de 3 estrelas`,
     yourSongs: 'Tocar suas músicas na pista',
@@ -66,7 +67,7 @@ export const ptBR: Messages = {
     remove: (name) => `${name}: clique para remover`,
     note: (name, beat, duration) => `${name}, batida ${beat}, duração ${duration}. Clique para remover.`,
   },
-  piano: { label: 'Teclado do piano', down: 'oitava abaixo', up: 'oitava acima' },
+  piano: { label: 'Teclado do piano', down: 'oitava abaixo', up: 'oitava acima', pedal: 'Pedal de sustentação', help: 'Toque perto da ponta da tecla para soar mais forte, e perto do fundo para soar mais suave.' },
   guitar: {
     chords: 'Acordes', open: 'cordas soltas', fretboard: 'Braço do violão',
     spot: (string, fret) => `corda ${string}, ${fret ? `casa ${fret}` : 'solta'}`,

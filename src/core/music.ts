@@ -25,7 +25,7 @@ export interface Song {
   notes: Note[]
 }
 
-export const LIMITS = { notes: 4000, beats: 2000, minPitch: 28, maxPitch: 96, minBpm: 30, maxBpm: 240 }
+export const LIMITS = { notes: 4000, beats: 2000, minPitch: 21, maxPitch: 108, minBpm: 30, maxBpm: 240 }
 
 const LETTERS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 export const LETTER_NAMES: NoteNames = LETTERS.map((l) => l.replace('#', '♯'))
