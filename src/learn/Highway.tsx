@@ -244,16 +244,16 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
             onPointerCancel={() => release(i)}
             onPointerLeave={() => heldLanes.current.has(i) && release(i)}
           >
-            {fingerOn.has(lane.pitch) && <b className="finger">{fingerOn.get(lane.pitch)}</b>}
+            {fingerOn.has(lane.pitch) && <b className="finger" style={{ '--note': colorOf(lane.pitch) } as React.CSSProperties}>{fingerOn.get(lane.pitch)}</b>}
             <kbd>{lane.keyLabel}</kbd>
             <span className="key-name">{lane.chord ? chordName(lane.chord, names) : noteName(lane.pitch, names)}</span>
           </button>
         ))}
         {reminder && hand.size > 0 && (
           <svg className="ghost" viewBox="0 0 1000 400">
-            <Hand side="right" unit={64} name={all.position.right} tips={new Map([...hand].map(([finger, pitch]) => {
+            <Hand side="right" unit={80} top={0} tips={new Map([...hand].map(([finger, pitch]) => {
               const lane = lanes.find((l) => l.pitch === pitch)!
-              return [finger, { x: (lane.left + lane.width / 2) * 1000, y: isBlack(pitch) ? -60 : [26, 4, 0, 4, 16][finger - 1], label: String(finger), color: colorOf(pitch) }]
+              return [finger, { x: (lane.left + lane.width / 2) * 1000, y: 0, label: String(finger), color: colorOf(pitch) }]
             }))} />
           </svg>
         )}

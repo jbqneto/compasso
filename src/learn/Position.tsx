@@ -6,12 +6,11 @@ import { chordShape } from '../instruments/guitar'
 import type { Lane } from '../instruments/instrument'
 import { useKeys } from '../instruments/useKeys'
 import { useLiveNotes } from '../instruments/useLiveNotes'
-import { Hand, restingTips, type Tip } from '../ui/Hand'
+import { FingerLabel, Hand, type Tips } from '../ui/Hand'
 import { Icon } from '../ui/Icon'
 import { CHORD_FINGERS, startingHand, typingFinger } from './fingers'
 import type { Lesson } from './lessons'
 
-type Tips = Map<number, Tip>
 interface Spot { string: number; fret: number; finger: number }
 
 const KEY = 48
@@ -76,8 +75,8 @@ export function Position({ lesson, song, onReady }: { lesson: Lesson; song: Song
           {chords
             ? lanes.map((lane) => <Neck key={lane.id} title={nameOf(lane)} {...chordSpots(lane.chord!)} />)
             : spots.length > 0 && <Neck spots={spots} />}
-          <figure><HandFan side="left" name={m.left} labels={['', '1', '2', '3', '4']} /></figure>
-          <figure><HandFan side="right" name={m.right} labels={['p', 'i', 'm', 'a', '']} /></figure>
+          <HandFan side="left" name={m.left} labels={['', '1', '2', '3', '4']} />
+          <HandFan side="right" name={m.right} labels={['p', 'i', 'm', 'a', '']} />
         </div>
       )
     }
@@ -105,12 +104,12 @@ function Piano({ lanes, nameOf, keys, hand }: { lanes: Lane[]; nameOf: (lane: La
   const height = 250
   const tips: Tips = new Map([...keys].map(([finger, pitch]) => {
     const lane = lanes.find((l) => l.pitch === pitch)!
-    const reach = [0.84, 0.72, 0.68, 0.71, 0.79][finger - 1]
-    return [finger, { x: (lane.left + lane.width / 2) * width, y: height * (isBlack(pitch) ? 0.5 : reach), label: String(finger), color: colorOf(pitch) }]
+    return [finger, { x: (lane.left + lane.width / 2) * width, y: isBlack(pitch) ? height * 0.49 : height * 0.7, label: String(finger), color: colorOf(pitch) }]
   }))
+  const unit = Math.max(...lanes.map((l) => l.width)) * width
   const ordered = lanes.toSorted((a, b) => Number(isBlack(a.pitch)) - Number(isBlack(b.pitch)))
   return (
-    <svg className={hand ? 'fade' : undefined} viewBox={`0 -52 ${width} ${hand ? 530 : height + 56}`} role="img" aria-label={[...keys].map(([finger, pitch]) => `${finger}: ${nameOf(lanes.find((l) => l.pitch === pitch)!)}`).join(', ')}>
+    <svg className={hand ? 'fade' : undefined} viewBox={`0 -52 ${width} ${hand ? 540 : height + 56}`} role="img" aria-label={[...keys].map(([finger, pitch]) => `${finger}: ${nameOf(lanes.find((l) => l.pitch === pitch)!)}`).join(', ')}>
       {ordered.map((lane) => {
         const black = isBlack(lane.pitch)
         const on = [...keys.values()].includes(lane.pitch)
@@ -119,9 +118,8 @@ function Piano({ lanes, nameOf, keys, hand }: { lanes: Lane[]; nameOf: (lane: La
             fill={on ? colorOf(lane.pitch) : black ? '#1b100c' : '#fffaf0'} stroke="#1b100c" strokeWidth={1.5} />
         )
       })}
-      {hand
-        ? <Hand side="right" tips={tips} unit={54} name={m.right} />
-        : [...tips.values()].map((tip) => <Badge key={tip.label} x={tip.x} y={tip.y} label={tip.label!} />)}
+      {hand && <Hand side="right" tips={tips} unit={unit} top={height * 0.8} />}
+      {[...tips.values()].map((tip) => <FingerLabel key={tip.label} tip={tip} size={15} />)}
       {lanes.filter((l) => !isBlack(l.pitch)).map((lane) => (
         // Above the keys, where the hand does not cover them.
         <text key={lane.id} className="figure-name" x={(lane.left + lane.width / 2) * width} y={-14}>
@@ -172,15 +170,15 @@ export function Keyboard({ lanes, used, start, onPlay, onRelease }: { lanes: Lan
   }
   const tipsOf = (hand: 'left' | 'right'): Tips => new Map(fingers.filter((f) => f.hand === hand).map(({ lane, finger, label }) => {
     const { x, y } = spot(lane.code)
-    // On the front of the key, below the letter and the name of the note.
-    return [finger, { x, y: y + [28, 23, 21, 23, 27][finger - 1], label, color: colorOf(lane.pitch), lit: down.has(lane.code) }]
+    return [finger, { x, y: y + 20, label, color: colorOf(lane.pitch), lit: down.has(lane.code) }]
   }))
   const [left, right] = [tipsOf('left'), tipsOf('right')]
-  const reach = Math.max(...[...left.values(), ...right.values()].map((t) => t.y))
+  // The hands rest on the front of the lowest row in use, below the numbers of the keys.
+  const top = Math.max(...fingers.map((f) => spot(f.lane.code).y)) + 35
   const nameOf = (lane: Lane) => (lane.chord ? chordName(lane.chord, names) : noteName(lane.pitch, names))
   return (
     <>
-      <svg className="fade" viewBox={`-14 -14 ${12 * KEY + 28} ${reach + KEY * 4.3 + 14}`} role="img" aria-label={fingers.map((f) => `${f.lane.keyLabel}: ${nameOf(f.lane)}`).join(', ')}>
+      <svg className="fade" viewBox={`-14 -14 ${12 * KEY + 28} ${top + KEY * 4.7 + 14}`} role="img" aria-label={fingers.map((f) => `${f.lane.keyLabel}: ${nameOf(f.lane)}`).join(', ')}>
         <rect className="keyboard-body" x={-10} y={-10} width={12 * KEY + 20} height={ROW * 2 + 20} rx={16} />
         {rows.flatMap((row) => row.codes.map((id) => {
           const lane = laneOf(id)
@@ -194,8 +192,9 @@ export function Keyboard({ lanes, used, start, onPlay, onRelease }: { lanes: Lan
             </g>
           )
         }))}
-        {left.size > 0 && <Hand side="left" tips={left} unit={KEY} name={m.left} />}
-        {right.size > 0 && <Hand side="right" tips={right} unit={KEY} name={m.right} />}
+        {left.size > 0 && <Hand side="left" tips={left} unit={KEY} top={top} />}
+        {right.size > 0 && <Hand side="right" tips={right} unit={KEY} top={top} />}
+        {[...left.values(), ...right.values()].map((tip) => <FingerLabel key={tip.x} tip={tip} size={11} />)}
       </svg>
       <ul className="legend">
         {fingers.map(({ lane, hand, finger, label }) => (
@@ -256,6 +255,11 @@ const Badge = ({ x, y, label }: { x: number; y: number; label: string }) => (
 
 /** An open hand, only to show the name of each finger. */
 function HandFan({ side, labels, name }: { side: 'left' | 'right'; labels: string[]; name: string }) {
-  const tips: Tips = new Map(restingTips(38).map(({ x, y }, i) => [i + 1, { x: side === 'right' ? x + 5 : 215 - x, y: y + 8, label: labels[i] }]))
-  return <svg className="fade" viewBox="0 0 220 250" role="img" aria-label={name}><Hand side={side} tips={tips} unit={38} name={name} /></svg>
+  const tips: Tips = new Map(labels.map((label, i) => [i + 1, { x: 110 + (side === 'right' ? i - 2 : 2 - i) * 40, y: 0, label }]))
+  return (
+    <figure>
+      <figcaption>{name}</figcaption>
+      <svg className="fade" viewBox="0 0 220 235" role="img" aria-label={name}><Hand side={side} tips={tips} unit={40} top={14} /></svg>
+    </figure>
+  )
 }

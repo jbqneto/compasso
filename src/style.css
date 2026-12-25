@@ -164,14 +164,13 @@ main:has(.learn) { width: 100%; padding: 0; }
 .position { display: grid; justify-items: center; gap: 14px; animation: enter .45s var(--ease); }
 .position h2 { font-size: clamp(1.9rem, 4.6vw, 3.4rem); text-align: center; }
 .position .choice { flex-wrap: wrap; justify-content: center; border-radius: 24px; }
-.position-figure { width: min(620px, 100%); }
+.position-figure { width: min(580px, 100%); }
 .position-figure svg { display: block; width: 100%; overflow: visible; }
 .position-figure:has(.necks) { width: 100%; }
 .position ul { margin: 0; padding-left: 20px; max-width: 66ch; font-size: 1.05rem; font-weight: 500; }
 .position ul:not(.legend) li + li { margin-top: 6px; }
 .position text { text-anchor: middle; dominant-baseline: central; font-weight: 800; }
-.hand text { text-anchor: middle; dominant-baseline: central; font-weight: 800; }
-.hand-name { fill: #4a1e12; }
+.finger-label text { text-anchor: middle; dominant-baseline: central; font-weight: 800; }
 .finger-label circle { fill: var(--note, var(--cream)); stroke: var(--ink); }
 .finger-label text { fill: var(--ink); }
 .finger-label { transform-box: fill-box; transform-origin: center; transition: scale .25s var(--ease); }
@@ -179,15 +178,16 @@ main:has(.learn) { width: 100%; padding: 0; }
 .finger-label[data-lit] circle { fill: #fff; }
 .fade { overflow: hidden !important; mask-image: linear-gradient(#000 84%, transparent); }
 /* The reminder over the keys before playing */
-.ghost .skin { opacity: .55; }
-svg.ghost { position: absolute; z-index: 2; left: 0; top: calc(100% - 128px); width: 100%; overflow: visible; pointer-events: none; }
-.pads:has(.ghost) .finger { visibility: hidden; }
+.ghost .hand { opacity: .6; }
+svg.ghost { position: absolute; z-index: 2; left: 0; top: calc(100% - 54px); width: 100%; overflow: visible; pointer-events: none; }
 .pads:has(.ghost) .key.white > :is(kbd, .key-name) { position: relative; z-index: 3; }
-.highway:has(svg.ghost) { padding-bottom: 15dvh; overflow: hidden; }
+.highway:has(svg.ghost) { padding-bottom: max(40dvh - 162px, 126px); overflow: hidden; }
 .highway:has(.ghost) .road-cover { gap: 12px; }
 .highway:has(.ghost) .road-cover h2 { max-width: none; font-size: clamp(1.7rem, 3.5vw, 3.2rem); }
 div.ghost { width: min(430px, 100%); }
-.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 13px; margin: 10px 0 0 !important; padding: 0 !important; max-width: none !important; list-style: none; font-size: .95rem !important; font-weight: 600; }
+@media (max-width: 700px) { svg.ghost { top: calc(100% - 10px); } }
+@media (max-height: 760px) { .highway:has(svg.ghost) .road-cover { gap: 4px; } }
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 13px; width: max-content; margin: 10px 0 0 50% !important; translate: -50%; padding: 0 !important; max-width: calc(100vw - 56px) !important; list-style: none; font-size: .95rem !important; font-weight: 600; }
 .legend li { display: flex; align-items: center; gap: 6px; margin: 0 !important; }
 .legend b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--note); color: var(--ink); border: 2px solid var(--ink); font-size: .82rem; }
 .badge circle { fill: var(--ink); }
@@ -205,8 +205,8 @@ div.ghost { width: min(430px, 100%); }
 .necks figure { margin: 0; width: 190px; text-align: center; font-weight: 700; }
 .necks .neck { width: min(300px, 100%); }
 .neck figcaption { font: 400 1.3rem var(--display); }
-.finger { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--cream); font-size: .95rem; }
-.key.black .finger { background: var(--cream); color: var(--ink); width: 22px; height: 22px; }
+.finger { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--note); color: var(--ink); border: 2px solid var(--ink); font-weight: 800; font-size: .95rem; }
+.key.black .finger { width: 22px; height: 22px; }
 
 /* Piano: 88 keys in the proportions of a real one (23.5 by 150 mm the white, 13.7 by 95 the black) */
 .piano { --key: 37px; position: relative; overflow-x: auto; padding: 14px 0 12px; border-radius: 14px; background: linear-gradient(#3a2b25, var(--ink) 14px); box-shadow: 0 22px 34px -10px rgba(27, 8, 3, .55); touch-action: none; user-select: none; scrollbar-color: #7a5f52 transparent; scrollbar-width: thin; }
