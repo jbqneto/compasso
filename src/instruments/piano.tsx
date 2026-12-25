@@ -115,8 +115,14 @@ function PianoSurface({ names, onPlay, onRelease, onPedal, sounding, mark, first
     setPedal(on)
     onPedal?.(on)
   }
+  const entered = useRef<number | null>(null)
   useKeys(
     (code) => {
+      if (code === 'Enter') {
+        const focused = (document.activeElement as HTMLElement).dataset.pitch
+        if (focused) press((entered.current = Number(focused)))
+        return !!focused
+      }
       if (code === 'KeyZ' || code === 'KeyX') return changeOctave(octave + (code === 'KeyZ' ? -1 : 1)), true
       if (code === 'KeyV') return holdPedal(true), true
       const pitch = pitchOf(code)
@@ -124,6 +130,7 @@ function PianoSurface({ names, onPlay, onRelease, onPedal, sounding, mark, first
       return pitch !== null
     },
     (code) => {
+      if (code === 'Enter') return entered.current !== null && release(entered.current)
       if (code === 'KeyV') holdPedal(false)
       const pitch = pitchOf(code)
       if (pitch !== null) release(pitch)
@@ -151,6 +158,9 @@ function PianoSurface({ names, onPlay, onRelease, onPedal, sounding, mark, first
             return (
               <button
                 key={pitch}
+                data-pitch={pitch}
+                // One stop for Tab; the arrows walk over the others.
+                tabIndex={pitch === center ? 0 : -1}
                 className={`key ${isBlack(pitch) ? 'black' : 'white'}`}
                 data-on={pressed.has(pitch) || sounding?.has(pitch) || undefined}
                 data-mark={target.includes(pitch) ? mark?.kind : undefined}
@@ -164,8 +174,6 @@ function PianoSurface({ names, onPlay, onRelease, onPedal, sounding, mark, first
                 onPointerUp={() => release(pitch)}
                 onPointerLeave={() => down.current.has(pitch) && release(pitch)}
                 onPointerCancel={() => release(pitch)}
-                onKeyDown={(e) => e.key === 'Enter' && !e.repeat && press(pitch)}
-                onKeyUp={(e) => e.key === 'Enter' && release(pitch)}
               >
                 {key && <kbd>{key.label}</kbd>}
                 <span className="key-name">{noteName(pitch, names)}{pitch % 12 === 0 && <sub>{octaveNumber}</sub>}</span>

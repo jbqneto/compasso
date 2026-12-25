@@ -5,6 +5,7 @@ export const en = {
   firstSong: 'My first song',
   newSong: (n: number) => `Song ${n}`,
   importedScore: 'Imported score',
+  space: 'Space',
   instruments: { piano: 'Piano', guitar: 'Guitar' },
   levels: {
     beginner: { name: 'Beginner', about: 'Slower, with room for mistakes.' },
@@ -28,6 +29,7 @@ export const en = {
     createSong: 'Create a song',
     choose: (title: string) => `How do you want to play “${title}”?`,
     back: 'Back',
+    keys: 'No mouse: arrows choose, Enter opens, Esc goes back.',
   },
   lesson: {
     leave: 'Leave the lesson', progress: 'Lesson progress',
@@ -90,7 +92,7 @@ export const en = {
   },
   roll: {
     label: 'Note editor', grid: 'grid', steps: ['1 beat', '½ beat', '¼ beat'], rowChord: 'row chord', chords: 'chords',
-    help: 'Click to create, drag to lengthen, click a note to remove it. On the keyboard, the arrows move the note.',
+    help: 'Click to create, drag to lengthen, click a note to remove it. On the keyboard, the arrows walk over the grid, Enter creates or removes, Esc leaves it, and Tab reaches the notes, which the arrows move.',
     remove: (name: string) => `${name}: click to remove`,
     note: (name: string, beat: number, duration: number) => `${name}, beat ${beat}, duration ${duration}. Click to remove.`,
   },
@@ -98,7 +100,7 @@ export const en = {
   guitar: {
     chords: 'Chords', open: 'open strings', fretboard: 'Guitar fretboard',
     spot: (string: number, fret: number) => `string ${string}, ${fret ? `fret ${fret}` : 'open'}`,
-    help: 'Numbers play the whole chord. The letters G to L and the next key pick the strings of the chord you last held.',
+    help: 'Numbers play the whole chord. The letters G to L and the next key pick the strings of the chord you last held. To play a fret, walk along the neck with the arrows and press Enter.',
   },
   agent: {
     title: 'Connect an agent', close: 'Close', copy: 'Copy', copied: 'Copied',

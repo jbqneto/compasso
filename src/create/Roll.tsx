@@ -25,12 +25,15 @@ export function Roll({ song, instrument, names, attempt }: Props) {
   const playhead = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState(0.5)
   const [chord, setChord] = useState(CHORDS[0])
+  const [cursor, setCursor] = useState({ start: 0, pitch: 60 })
+  const mark = useRef<HTMLElement>(null)
   const [draft, setDraft] = useState<Note | null>(null)
   const beats = Math.max(Math.ceil(32 / song.beatsPerBar), Math.ceil(endOf(song.notes) / song.beatsPerBar) + 2) * song.beatsPerBar
 
   useEffect(() => {
     const own = song.notes.filter((n) => n.instrument === instrument && !n.chord)
     const middle = own.length ? own.reduce((sum, n) => sum + n.pitch, 0) / own.length : instrument === 'piano' ? 67 : 55
+    setCursor({ start: 0, pitch: Math.round(middle) })
     scroller.current!.scrollTo({ top: (HIGH - middle) * ROW - 110, left: 0 })
   }, [song.id, instrument])
 
@@ -81,6 +84,30 @@ export function Roll({ song, instrument, names, attempt }: Props) {
     setDraft(null)
   }
 
+  useEffect(() => {
+    if (mark.current?.parentElement === document.activeElement) mark.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [cursor])
+
+  /** Without a mouse: the arrows move a cursor over the grid and Enter creates or removes the note under it. */
+  function onGridKey(e: React.KeyboardEvent, chordRow: boolean) {
+    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return
+    const { start, pitch } = cursor
+    const move: Record<string, Partial<typeof cursor>> = {
+      ArrowLeft: { start: Math.max(0, start - step) },
+      ArrowRight: { start: Math.min(beats - step, start + step) },
+      ...(!chordRow && { ArrowUp: { pitch: Math.min(HIGH, pitch + 1) }, ArrowDown: { pitch: Math.max(LOW, pitch - 1) } }),
+    }
+    if (move[e.key]) setCursor({ ...cursor, ...move[e.key] })
+    else if (e.key === 'Enter') {
+      const under = song.notes.find((n) => n.instrument === instrument && n.start === start && (chordRow ? n.chord : !n.chord && n.pitch === pitch))
+      const duration = chordRow ? song.beatsPerBar : step
+      if (under) attempt(() => removeNotes((n) => n.id === under.id))
+      else attempt(() => addNotes([{ id: newId(), instrument, start, duration, pitch: chordRow ? 48 + parseChord(chord).bass : pitch, ...(chordRow && { chord }) }]))
+    } else if (e.key === 'Escape') (e.currentTarget as HTMLElement).blur()
+    else return
+    e.preventDefault()
+  }
+
   function onKey(e: React.KeyboardEvent, note: Note) {
     const move: Record<string, Partial<Note>> = {
       ArrowLeft: e.shiftKey ? { duration: Math.max(step, note.duration - step) } : { start: Math.max(0, note.start - step) },
@@ -119,7 +146,11 @@ export function Roll({ song, instrument, names, attempt }: Props) {
   }
 
   const shown = [...song.notes, ...(draft ? [draft] : [])]
-  const pointer = (chordRow: boolean) => ({
+  const editor = (chordRow: boolean) => ({
+    tabIndex: 0,
+    role: 'group',
+    'aria-label': chordRow ? m.chords : m.label,
+    onKeyDown: (e: React.KeyboardEvent) => onGridKey(e, chordRow),
     onPointerDown: (e: React.PointerEvent) => begin(e, chordRow),
     onPointerMove: (e: React.PointerEvent) => draft && setDraft(stretched(draft, e)),
     onPointerUp: commit,
@@ -147,10 +178,14 @@ export function Roll({ song, instrument, names, attempt }: Props) {
           {ROWS.map((pitch) => <span key={pitch} data-black={isBlack(pitch) || undefined} data-c={pitch % 12 === 0 || undefined}>{noteName(pitch, names)}{pitch % 12 === 0 ? Math.floor(pitch / 12) - 1 : ''}</span>)}
         </div>
         <div className="roll-body" style={{ width: beats * BEAT }}>
-          <div className="chord-row" {...pointer(true)}>{shown.filter((n) => n.chord).map(block)}</div>
-          <div className="grid" style={{ height: ROWS.length * ROW }} {...pointer(false)}>
+          <div className="chord-row" {...editor(true)}>
+            {shown.filter((n) => n.chord).map(block)}
+            <i className="cursor" style={{ left: cursor.start * BEAT, width: song.beatsPerBar * BEAT }} />
+          </div>
+          <div className="grid" style={{ height: ROWS.length * ROW }} {...editor(false)}>
             {ROWS.map((pitch, i) => isBlack(pitch) && <i key={pitch} className="shade" style={{ top: i * ROW }} />)}
             {shown.filter((n) => !n.chord).map(block)}
+            <i className="cursor" ref={mark} style={{ left: cursor.start * BEAT, top: (HIGH - cursor.pitch) * ROW, width: step * BEAT }}><span>{noteName(cursor.pitch, names)}</span></i>
           </div>
           <div className="playhead" ref={playhead} hidden />
         </div>

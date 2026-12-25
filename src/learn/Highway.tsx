@@ -6,6 +6,7 @@ import { setState, useMessages, useNoteNames, useStore } from '../core/store'
 import { instruments } from '../instruments'
 import { useKeys } from '../instruments/useKeys'
 import { Icon } from '../ui/Icon'
+import { KeyHint } from '../ui/KeyHint'
 import { Hand } from '../ui/Hand'
 import { startingHand } from './fingers'
 import { levels, type LevelId } from './levels'
@@ -73,7 +74,9 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
       .sort((a, b) => a.time - b.time)
     const end = endOf(song.notes)
     const beats = Array.from({ length: Math.ceil(end) + 1 }, (_, i) => ({ time: i * secondsPerBeat, strong: i % song.beatsPerBar === 0 }))
-    const hand = instrument === 'piano' ? startingHand(played.filter((n) => n.finger)).keys : new Map<number, number>()
+    // Songs made in the editor have no fingering.
+    const fingered = played.filter((n) => n.finger)
+    const hand = instrument === 'piano' && fingered.length ? startingHand(fingered).keys : new Map<number, number>()
     return { game: new RhythmGame(targets, tolerance), lanes, used: new Set(placed.map((p) => p.lane)), hand, fingerOn: new Map([...hand].map(([finger, pitch]) => [pitch, finger])), backing, beats, end, lastTime: Math.max(...targets.map((t) => t.time + t.duration)) }
   }, [song, instrument, names, m, secondsPerBeat, tolerance])
   const { game, lanes, used, hand, fingerOn } = setup
@@ -202,7 +205,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
   return (
     <section className="highway" data-road={look} aria-label={m.label(song.title)}>
       <header className="hud">
-        <button className="icon-button" onClick={onClose} aria-label={m.leave}><Icon name="close" /></button>
+        <button className="icon-button" onClick={onClose} aria-label={m.leave}><Icon name="close" />{phase !== 'playing' && <KeyHint>Esc</KeyHint>}</button>
         <div className="hud-title"><strong>{song.title}</strong><span>{all.levels[level].name} · {all.instruments[instrument]}</span></div>
         <output className="hud-score" aria-label={m.score}>{hud.score.toLocaleString(all.number)}</output>
         <div className="multiplier" data-level={hud.multiplier}>
@@ -212,7 +215,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
         <div className="energy" role="meter" aria-label={m.energy} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hud.energy * 100)}>
           <i style={{ scale: `${hud.energy} 1` }} />
         </div>
-        <button className="icon-button" onClick={pause} disabled={phase !== 'playing'} aria-label={m.pause}><Icon name="pause" /></button>
+        <button className="icon-button" onClick={pause} disabled={phase !== 'playing'} aria-label={m.pause}><Icon name="pause" />{phase === 'playing' && <KeyHint>Esc</KeyHint>}</button>
       </header>
       <div className="road">
         <canvas ref={canvas} />
@@ -223,8 +226,8 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
             <p>{all.levels[level].about} {m.help} {fingerOn.size > 0 && hands !== 'touch' && m.fingers}</p>
             {reminder && look === 'strings' && <div className="ghost"><Keyboard lanes={lanes} used={used} /></div>}
             <div className="row">
-              <button className="primary" autoFocus onClick={phase === 'ready' ? start : resume}><Icon name="play" />{phase === 'ready' ? m.start : m.resume}</button>
-              {phase === 'paused' && <button className="secondary" onClick={onClose}>{m.exit}</button>}
+              <button className="primary" autoFocus onClick={phase === 'ready' ? start : resume}><Icon name="play" />{phase === 'ready' ? m.start : m.resume}<KeyHint>{all.space}</KeyHint></button>
+              {phase === 'paused' && <button className="secondary" onClick={onClose}>{m.exit}<KeyHint>Esc</KeyHint></button>}
             </div>
             <label className="offset">
               {m.offset} <output>{Math.round(offset * 1000)} ms</output>
@@ -237,6 +240,7 @@ export function Highway({ song, instrument, level, onClose, onFinish }: Props) {
         {lanes.map((lane, i) => (
           <button
             key={lane.id}
+            tabIndex={-1}
             className={look === 'keys' ? `key ${isBlack(lane.pitch) ? 'black' : 'white'}` : 'pad'}
             style={{ '--note': colorOf(lane.pitch), left: `${lane.left * 100}%`, width: `${lane.width * 100}%` } as React.CSSProperties}
             onPointerDown={() => press(i)}

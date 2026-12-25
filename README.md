@@ -69,6 +69,15 @@ The bridge from npm listens on port 4797 on every network interface, protected b
 
 The site trims the leading silence and evens out the volume. The credits in the footer are required by the licenses. If the recordings do not load, a synthesized sound takes over.
 
+## Keyboard only
+
+Everything works without a mouse, with the same keys on every screen, written on the buttons (`src/ui/keyboard.ts`, `src/instruments/useKeys.ts`):
+
+- Arrows walk between the controls, `Enter` presses the focused one or, with no focus, the main button; `Esc` goes back or pauses.
+- `Space` always makes sound: it plays the question, starts the highway and plays or stops the song in the editor.
+- A question is answered with the key that plays the note in that lesson, or with `1`, `2`, `3` when some option has no key of its own.
+- In the note editor, the arrows move a cursor and `Enter` creates or removes a note.
+
 ## Piano
 
 The keyboard has the 88 keys of a real one, in its proportions. Pressing near the edge of a key plays louder; `V` or the pedal button sustains; `Z` and `X` move the computer keys by an octave.

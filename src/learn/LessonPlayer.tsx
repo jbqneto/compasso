@@ -5,8 +5,10 @@ import type { Result } from '../core/rhythmGame'
 import { finishLesson, useMessages, useNoteNames, useStore } from '../core/store'
 import { instruments } from '../instruments'
 import type { Press } from '../instruments/instrument'
+import { useKeys } from '../instruments/useKeys'
 import { useLiveNotes } from '../instruments/useLiveNotes'
 import { Icon } from '../ui/Icon'
+import { KeyHint } from '../ui/KeyHint'
 import { Highway } from './Highway'
 import { lessonSong, type Lesson } from './lessons'
 import { Position } from './Position'
@@ -55,7 +57,7 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
   const live = useLiveNotes(lesson.instrument)
   const { Surface, arrange } = instruments[lesson.instrument]
   // The same computer keys from the first question to the highway.
-  const first = useMemo(() => arrange(song.notes.filter((n) => n.instrument === lesson.instrument)).lanes[0].pitch, [arrange, song, lesson])
+  const lanes = useMemo(() => arrange(song.notes.filter((n) => n.instrument === lesson.instrument)).lanes, [arrange, song, lesson])
 
   const step = queue[0]
   const nameOf = (goal: Goal) => goal.map((n) => (n.chord ? chordName(n.chord, names) : noteName(n.pitch, names))).join(' + ')
@@ -66,6 +68,29 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
       setTimeout(() => live.release(note), 1100)
     })
   }
+
+  /** The key that answers is the one that plays the note; when some option has none, all of them are numbered. */
+  function answerKeys(options: Goal[]) {
+    const own = options.map((goal) => (goal.length === 1 ? lanes.find((l) => (goal[0].chord ? l.chord === goal[0].chord : !l.chord && l.pitch === goal[0].pitch)) : undefined))
+    return options.map((_, i) => (own.every((lane) => lane) ? { code: own[i]!.code, label: own[i]!.keyLabel } : { code: `Digit${i + 1}`, label: String(i + 1) }))
+  }
+
+  function choose(option: Goal) {
+    if (answer || step?.kind !== 'listen') return
+    hear(option)
+    setAnswer(option === step.goal ? 'correct' : 'wrong')
+  }
+
+  useKeys((code) => {
+    // The highway and the result have their own keys.
+    if (result || !step) return false
+    if (code === 'Escape') return onClose(), true
+    if (!placed || step.kind !== 'listen') return false
+    if (code === 'Space') return hear(step.goal), true
+    const chosen = answerKeys(step.options).findIndex((k) => k.code === code)
+    if (chosen >= 0) choose(step.options[chosen])
+    return chosen >= 0
+  }, () => {})
 
   function next() {
     // What went wrong comes back at the end of the queue.
@@ -80,12 +105,15 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
     live.play(press)
     if (!step || step.kind === 'listen' || answer) return
     setPlayed(press)
-    const matches = (note: Note) => (note.chord ? note.chord === press.chord : !press.chord && note.pitch === press.pitch)
-    if (!step.goal.some(matches)) {
+    // Asked by name alone, the note is right in any octave.
+    const anyOctave = step.kind === 'find' && step.goal.length === 1
+    const matches = (note: Note) => (note.chord ? note.chord === press.chord : !press.chord && (anyOctave ? (note.pitch - press.pitch) % 12 === 0 : note.pitch === press.pitch))
+    const hit = step.goal.find(matches)
+    if (!hit) {
       if (step.kind === 'find') setAnswer('wrong')
       return
     }
-    const reached = [...new Set([...found, press.pitch])]
+    const reached = [...new Set([...found, hit.pitch])]
     setFound(reached)
     if (step.goal.every((n) => n.chord || reached.includes(n.pitch))) setAnswer('correct')
   }
@@ -116,7 +144,7 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
   return (
     <section className="lesson">
       <header className="lesson-top">
-        <button className="icon-button" onClick={onClose} aria-label={m.leave}><Icon name="close" /></button>
+        <button className="icon-button" onClick={onClose} aria-label={m.leave}><Icon name="close" /><KeyHint>Esc</KeyHint></button>
         <div className="progress" role="progressbar" aria-label={m.progress} aria-valuemin={0} aria-valuemax={done + queue.length + 1} aria-valuenow={done}>
           <i style={{ scale: `${done / (done + queue.length + 1)} 1` }} />
         </div>
@@ -129,17 +157,17 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
         {step.kind === 'listen' && (
           <>
             <h2>{m.which}</h2>
-            <button className="listen" onClick={() => hear(step.goal)}><Icon name="sound" />{m.listen}</button>
+            <button className="listen" onClick={() => hear(step.goal)}><Icon name="sound" />{m.listen}<KeyHint>{all.space}</KeyHint></button>
             <div className="options">
-              {step.options.map((option) => (
+              {step.options.map((option, i) => (
                 <button
                   key={nameOf(option)}
                   className="option"
                   disabled={!!answer}
                   data-mark={answer && option === step.goal ? 'correct' : undefined}
-                  onClick={() => { hear(option); setAnswer(option === step.goal ? 'correct' : 'wrong') }}
+                  onClick={() => choose(option)}
                 >
-                  {nameOf(option)}
+                  {nameOf(option)}<KeyHint>{answerKeys(step.options)[i].label}</KeyHint>
                 </button>
               ))}
             </div>
@@ -147,13 +175,13 @@ export function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () 
         )}
       </div>
 
-      {step.kind !== 'listen' && <Surface first={first} names={names} onPlay={onPlay} onRelease={live.release} onPedal={live.pedal} mark={mark} sounding={new Set(found.length && step.goal.length > 1 ? found : [])} />}
+      {step.kind !== 'listen' && <Surface first={lanes[0].pitch} names={names} onPlay={onPlay} onRelease={live.release} onPedal={live.pedal} mark={mark} sounding={new Set(found.length && step.goal.length > 1 ? found : [])} />}
 
       <footer className="feedback" data-answer={answer ?? undefined} aria-live="polite">
         {answer && (
           <>
             <p>{answer === 'correct' ? m.correct : m.wrong(nameOf(step.goal))}</p>
-            <button className="primary" autoFocus onClick={next}>{queue.length === 1 && answer === 'correct' ? m.toHighway : m.next}</button>
+            <button className="primary" autoFocus onClick={next}>{queue.length === 1 && answer === 'correct' ? m.toHighway : m.next}<KeyHint>Enter</KeyHint></button>
           </>
         )}
       </footer>

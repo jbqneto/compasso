@@ -2,7 +2,9 @@ import { useState } from 'react'
 import type { Song } from '../core/music'
 import type { Result } from '../core/rhythmGame'
 import { setState, useMessages, useStore } from '../core/store'
+import { useKeys } from '../instruments/useKeys'
 import { Icon } from '../ui/Icon'
+import { KeyHint } from '../ui/KeyHint'
 import { Strings } from '../ui/Strings'
 import { switchTo } from '../ui/switchTo'
 import { Highway } from './Highway'
@@ -44,6 +46,7 @@ export function Learn() {
           <strong>{m.learn.title}</strong>
           <p>{m.learn.intro(instrument)}</p>
           <button className="primary" onClick={() => setOpen(next)}><Icon name="play" />{m.learn.begin(m.lessons[next.id].title)}</button>
+          <p className="key-hint">{m.learn.keys}</p>
         </div>
         <button className="hero-other" onClick={() => switchTo(other)} aria-label={m.learn.other(m.instruments[other])}>
           <img src={`${import.meta.env.BASE_URL}art/${other}.webp`} alt="" />
@@ -99,17 +102,26 @@ export function Practice({ song, onClose }: { song: Song; onClose: () => void })
   const [level, setLevel] = useState<LevelId | null>(null)
   const [result, setResult] = useState<Result | null>(null)
 
+  const choosing = !result && !level
+  useKeys((code) => {
+    if (!choosing) return false
+    if (code === 'Escape') return onClose(), true
+    const id = levelIds[Number(code.replace('Digit', '')) - 1]
+    if (id) setLevel(id)
+    return !!id
+  }, () => {})
+
   if (result) return <ResultPanel title={song.title} result={result} onRetry={() => setResult(null)} onClose={onClose} />
   if (level) return <Highway song={song} instrument={instrument} level={level} onClose={() => setLevel(null)} onFinish={setResult} />
   return (
     <section className="choose">
       <h2>{m.learn.choose(song.title)}</h2>
       <div className="level-options">
-        {levelIds.map((id) => (
-          <button key={id} onClick={() => setLevel(id)}><strong>{m.levels[id].name}</strong><span>{m.levels[id].about}</span></button>
+        {levelIds.map((id, i) => (
+          <button key={id} onClick={() => setLevel(id)}><strong>{m.levels[id].name}<KeyHint>{String(i + 1)}</KeyHint></strong><span>{m.levels[id].about}</span></button>
         ))}
       </div>
-      <button className="secondary" onClick={onClose}>{m.learn.back}</button>
+      <button className="secondary" onClick={onClose}>{m.learn.back}<KeyHint>Esc</KeyHint></button>
     </section>
   )
 }

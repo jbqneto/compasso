@@ -12,6 +12,7 @@ import { useKeys } from '../instruments/useKeys'
 import { useLiveNotes } from '../instruments/useLiveNotes'
 import { Practice } from '../learn/Learn'
 import { Icon } from '../ui/Icon'
+import { KeyHint } from '../ui/KeyHint'
 import { Roll } from './Roll'
 
 const GRID = 0.25
@@ -108,9 +109,11 @@ export function Create() {
   const toggle = () => (playing ? stop() : void playSong().catch((error) => setMessage(errorText(error, all))))
 
   useKeys((code) => {
-    if (code !== 'Space' || document.activeElement?.closest('button')) return false
-    toggle()
-    return true
+    if (practicing) return false
+    if (code === 'Escape' && playing) return stop(), true
+    // Always play or stop, even with the focus on a button: Enter is what presses it.
+    if (code === 'Space') toggle()
+    return code === 'Space'
   }, () => {})
 
   useEffect(() => {
@@ -170,7 +173,7 @@ export function Create() {
       </div>
 
       <div className="transport">
-        <button className="primary" onClick={toggle} disabled={!playing && !song.notes.length}><Icon name={playing ? 'stop' : 'play'} />{playing ? m.stop : m.play}</button>
+        <button className="primary" onClick={toggle} disabled={!playing && !song.notes.length}><Icon name={playing ? 'stop' : 'play'} />{playing ? m.stop : m.play}<KeyHint>{all.space}</KeyHint></button>
         <button className="secondary record" onClick={record} disabled={playing} data-on={recording || undefined}><Icon name="record" />{recording ? m.recording : m.record}</button>
         <label className="field">bpm
           <input key={`${song.id}-${song.bpm}`} type="number" min={LIMITS.minBpm} max={LIMITS.maxBpm} defaultValue={song.bpm} disabled={playing}

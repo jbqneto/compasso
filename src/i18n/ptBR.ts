@@ -6,6 +6,7 @@ export const ptBR: Messages = {
   firstSong: 'Minha primeira música',
   newSong: (n) => `Música ${n}`,
   importedScore: 'Partitura importada',
+  space: 'Espaço',
   instruments: { piano: 'Piano', guitar: 'Violão' },
   levels: {
     beginner: { name: 'Iniciante', about: 'Mais devagar, com folga para acertar.' },
@@ -29,6 +30,7 @@ export const ptBR: Messages = {
     createSong: 'Criar uma música',
     choose: (title) => `Como quer tocar “${title}”?`,
     back: 'Voltar',
+    keys: 'Sem mouse: setas escolhem, Enter abre, Esc volta.',
   },
   lesson: {
     leave: 'Sair da lição', progress: 'Progresso da lição',
@@ -91,7 +93,7 @@ export const ptBR: Messages = {
   },
   roll: {
     label: 'Editor de notas', grid: 'grade', steps: ['1 tempo', '½ tempo', '¼ de tempo'], rowChord: 'acorde da faixa', chords: 'acordes',
-    help: 'Clique para criar, arraste para alongar, clique na nota para remover. Com o teclado, as setas movem a nota.',
+    help: 'Clique para criar, arraste para alongar, clique na nota para remover. Com o teclado, as setas andam pela grade, Enter cria ou remove, Esc sai dela, e Tab leva às notas, que as setas movem.',
     remove: (name) => `${name}: clique para remover`,
     note: (name, beat, duration) => `${name}, batida ${beat}, duração ${duration}. Clique para remover.`,
   },
@@ -99,7 +101,7 @@ export const ptBR: Messages = {
   guitar: {
     chords: 'Acordes', open: 'cordas soltas', fretboard: 'Braço do violão',
     spot: (string, fret) => `corda ${string}, ${fret ? `casa ${fret}` : 'solta'}`,
-    help: 'Números tocam o acorde inteiro. As letras de G a Ç dedilham as cordas com o acorde que ficou montado.',
+    help: 'Números tocam o acorde inteiro. As letras de G a Ç dedilham as cordas com o acorde que ficou montado. Para tocar uma casa, ande pelo braço com as setas e aperte Enter.',
   },
   agent: {
     title: 'Conectar um agente', close: 'Fechar', copy: 'Copiar', copied: 'Copiado',

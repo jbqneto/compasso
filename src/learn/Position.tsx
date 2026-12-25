@@ -8,6 +8,7 @@ import { useKeys } from '../instruments/useKeys'
 import { useLiveNotes } from '../instruments/useLiveNotes'
 import { FingerLabel, Hand, type Tips } from '../ui/Hand'
 import { Icon } from '../ui/Icon'
+import { KeyHint } from '../ui/KeyHint'
 import { CHORD_FINGERS, startingHand, typingFinger } from './fingers'
 import type { Lesson } from './lessons'
 
@@ -93,7 +94,7 @@ export function Position({ lesson, song, onReady }: { lesson: Lesson; song: Song
       <div className="position-figure">{figure}</div>
       <ul>{steps.map((step) => <li key={step}>{step}</li>)}</ul>
       {hands === 'real' && <p className="hint">{m.silent}</p>}
-      <button className="primary" ref={ready} onClick={onReady}><Icon name="play" />{m.ready}</button>
+      <button className="primary" ref={ready} onClick={onReady}><Icon name="play" />{m.ready}<KeyHint>Enter</KeyHint></button>
     </div>
   )
 }

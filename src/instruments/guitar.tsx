@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { chordName, colorOf, noteName, parseChord, type Note } from '../core/music'
 import { useMessages } from '../core/store'
 import type { Instrument, Lane, LaneNote, Press, SurfaceProps } from './instrument'
@@ -105,8 +105,16 @@ function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProp
   const chordOf = (code: string) => CHORDS[CHORD_KEYS.findIndex(([c]) => c === code)]
   const [plucked, setPlucked] = useState<Record<string, number>>({})
 
+  const entered = useRef<() => void>(undefined)
   useKeys(
     (code) => {
+      if (code === 'Enter') {
+        const { pitch, chord } = (document.activeElement as HTMLElement).dataset
+        if (chord) playChord(chord)
+        else if (pitch) onPlay({ pitch: Number(pitch) })
+        entered.current = chord ? () => releaseChord(chord) : () => onRelease({ pitch: Number(pitch) })
+        return !!(chord || pitch)
+      }
       const chord = chordOf(code)
       if (chord) return playChord(chord), true
       const string = STRING_KEYS.findIndex(([c]) => c === code)
@@ -119,6 +127,7 @@ function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProp
       return true
     },
     (code) => {
+      if (code === 'Enter') return entered.current?.()
       const chord = chordOf(code)
       if (chord) return releaseChord(chord)
       if (plucked[code] !== undefined) onRelease({ pitch: plucked[code] })
@@ -133,6 +142,7 @@ function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProp
         {CHORDS.map((chord, i) => (
           <button
             key={chord}
+            data-chord={chord}
             className="chord"
             data-on={ringing === chord || undefined}
             data-held={held === chord || undefined}
@@ -141,8 +151,6 @@ function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProp
             onPointerDown={() => playChord(chord)}
             onPointerUp={() => releaseChord(chord)}
             onPointerLeave={() => ringing === chord && releaseChord(chord)}
-            onKeyDown={(e) => e.key === 'Enter' && !e.repeat && playChord(chord)}
-            onKeyUp={(e) => e.key === 'Enter' && releaseChord(chord)}
           >
             {chordName(chord, names)}<kbd>{CHORD_KEYS[i][1]}</kbd>
           </button>
@@ -160,6 +168,9 @@ function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProp
               return (
                 <button
                   key={fret}
+                  data-pitch={pitch}
+                  // One stop for Tab; the arrows walk over the others.
+                  tabIndex={(markedSpot ? spot : string === 5 && fret === 0) ? 0 : -1}
                   className="fret"
                   data-open={fret === 0 || undefined}
                   data-dot={(string === 2 && [3, 5, 7].includes(fret)) || undefined}
@@ -172,8 +183,6 @@ function GuitarSurface({ names, onPlay, onRelease, sounding, mark }: SurfaceProp
                   onPointerUp={() => onRelease({ pitch })}
                   onPointerLeave={(e) => e.buttons === 1 && onRelease({ pitch })}
                   onPointerCancel={() => onRelease({ pitch })}
-                  onKeyDown={(e) => e.key === 'Enter' && !e.repeat && onPlay({ pitch })}
-                  onKeyUp={(e) => e.key === 'Enter' && onRelease({ pitch })}
                 >
                   <span>{fret === 0 && shape && shape[string] === null ? '×' : noteName(pitch, names)}</span>
                 </button>

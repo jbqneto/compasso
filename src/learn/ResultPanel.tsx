@@ -1,12 +1,15 @@
 import type { Result } from '../core/rhythmGame'
+import { useKeys } from '../instruments/useKeys'
 import { setState, useMessages, useStore } from '../core/store'
 import { Icon } from '../ui/Icon'
+import { KeyHint } from '../ui/KeyHint'
 
 interface Props { title: string; result: Result; onRetry: () => void; onClose: () => void }
 
 export function ResultPanel({ title, result, onRetry, onClose }: Props) {
   const m = useMessages()
   const offset = useStore((s) => s.offset)
+  useKeys((code) => code === 'Escape' && (onClose(), true), () => {})
   const late = Math.round(result.medianDelta * 1000)
   return (
     <section className="result">
@@ -22,7 +25,7 @@ export function ResultPanel({ title, result, onRetry, onClose }: Props) {
         </p>
       )}
       <div className="row">
-        <button className="primary" autoFocus onClick={result.stars ? onClose : onRetry}>{result.stars ? m.result.next : m.result.retry}</button>
+        <button className="primary" autoFocus onClick={result.stars ? onClose : onRetry}>{result.stars ? m.result.next : m.result.retry}<KeyHint>Enter</KeyHint></button>
         <button className="secondary" onClick={result.stars ? onRetry : onClose}>{result.stars ? m.result.again : m.result.back}</button>
       </div>
     </section>

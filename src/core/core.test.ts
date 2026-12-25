@@ -16,6 +16,7 @@ import { currentSong, fromV1, getState } from './store'
 import { readCode } from '../bridge'
 import { openSharedSong } from '../sharedSong'
 import { errorText, messages } from '../i18n/messages'
+import { nearestBox } from '../ui/keyboard'
 
 const target = (time: number, lane = 0): Target => ({ time, lane, duration: 0.5, label: '', color: '', pitches: [60], state: 'pending' })
 
@@ -217,5 +218,23 @@ describe('fingers', () => {
   it('puts a finger on every fretted string of the chords, and only there', () => {
     for (const [chord, fingers] of Object.entries(CHORD_FINGERS))
       expect(chordShape(chord).map((fret) => !!fret), chord).toEqual([...fingers].map((f) => f !== '-'))
+  })
+})
+
+describe('arrow keys', () => {
+  const box = (left: number, top: number) => ({ left, top, right: left + 10, bottom: top + 10 })
+  const boxes = [box(100, 0), box(50, 60), box(20, 0), box(0, 30)]
+
+  it('goes to the closest control on that side, in line first', () => {
+    expect(nearestBox(box(0, 0), boxes, [1, 0])).toBe(2)
+    expect(nearestBox(box(0, 0), boxes, [0, 1])).toBe(3)
+  })
+
+  it('stays on the row even when the next row has something closer', () => {
+    expect(nearestBox(box(0, 0), [box(5, 15), box(90, 0)], [1, 0])).toBe(1)
+  })
+
+  it('stays when there is nothing on that side', () => {
+    expect(nearestBox(box(0, 0), boxes, [0, -1])).toBe(-1)
   })
 })

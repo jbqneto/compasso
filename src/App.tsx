@@ -6,6 +6,7 @@ import { Create } from './create/Create'
 import type { Locale } from './i18n/messages'
 import { Learn } from './learn/Learn'
 import { AgentDialog } from './ui/AgentDialog'
+import { useKeyboard } from './ui/keyboard'
 import { switchTo } from './ui/switchTo'
 
 function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -26,6 +27,7 @@ export function App() {
   const all = useMessages()
   const m = all.app
   const firstThree = (names: readonly string[]) => [names[0], names[2], names[4]].join(' ')
+  useKeyboard()
   useEffect(() => { document.documentElement.lang = locale }, [locale])
   // Each instrument has its own colors, all of them in the style sheet.
   useLayoutEffect(() => {
