@@ -12,7 +12,6 @@ import { useKeys } from '../instruments/useKeys'
 import { useLiveNotes } from '../instruments/useLiveNotes'
 import { Practice } from '../learn/Learn'
 import { Icon } from '../ui/Icon'
-import { AgentPanel } from './AgentPanel'
 import { Roll } from './Roll'
 
 const GRID = 0.25
@@ -190,7 +189,6 @@ export function Create() {
       <p className="message" role="status">{message}</p>
       <Roll song={song} instrument={instrument} names={names} attempt={attempt} />
       <Surface names={names} onPlay={onPlay} onRelease={onRelease} sounding={sounding} />
-      <AgentPanel />
     </div>
   )
 }

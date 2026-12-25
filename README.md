@@ -17,6 +17,7 @@ Every push to `main` runs the tests and publishes the site to GitHub Pages (`.gi
 
 - `src/core/commands.ts`: the contract. Every command that changes a song goes through here, with its validation. The screen and the agent only call these commands.
 - `src/webmcp.ts`: exposes the commands as WebMCP tools.
+- `src/bridge.ts`: link to an MCP agent through the WebMCP bridge.
 - `src/instruments/`: `Instrument` is the only abstraction; piano and guitar implement it.
 - `src/learn/` and `src/create/`: the two modes.
 - `src/i18n/`: interface text. `en.ts` is the source and TypeScript requires `ptBR.ts` to have the same keys. Errors reach the agent in English and the screen in the chosen language.
@@ -52,9 +53,14 @@ A link can carry a song to another device: `https://jbqneto.github.io/compasso/#
 
 ## Composing with an agent (WebMCP)
 
-WebMCP is still experimental. It needs a recent Chrome with `chrome://flags/#enable-webmcp-testing` turned on. The "Compose with an agent" panel, in Create mode, shows whether the page managed to register the tools.
+There are two ways, with the same tools:
 
-For Claude Code to use the page, set up `chrome-devtools-mcp` with `--categoryExperimentalWebmcp=true`, open Compasso in the Chrome it controls and ask, for example: "read this PDF score and create the song in Compasso, on the guitar". The agent reads the PDF; the site only receives the notes.
+- **MCP agent** (Claude Code, Cursor and others): press **Connect agent** and follow the steps. It uses the [WebMCP bridge](https://github.com/jasonjmcghee/WebMCP), added to the agent with `claude mcp add --scope user webmcp -- npx -y @jason.today/webmcp@0.1.13 --mcp`. Ask the agent for a webmcp token, paste it in the page and the tools show up as `compasso-create_song` and so on. The agent, the bridge and the browser run on the same computer.
+- **Browser agent**: the page also registers its tools in `document.modelContext`, which in Chrome still needs `chrome://flags/#enable-webmcp-testing`.
+
+Then ask, for example: "read this PDF score and create the song in Compasso". The agent reads the PDF; the site only receives the notes.
+
+The bridge from npm listens on port 4797 on every network interface, protected by a token. If the page is open in two tabs, the commands go to the tab that connected first. After a minute away, the page needs a new code.
 
 ## Recordings
 

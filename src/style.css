@@ -241,12 +241,23 @@ main { width: min(1240px, 100% - 40px); margin: 0 auto; padding: 24px 0 64px; an
 .block[data-other] { opacity: .34; pointer-events: none; }
 .block[data-draft] { opacity: .7; }
 .playhead { position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: 2px; background: #fff; pointer-events: none; }
-.agent { padding: 14px 18px; border-radius: 14px; border: 1px solid var(--line); color: var(--muted); }
-.agent summary { cursor: pointer; color: var(--text); font-weight: 600; }
-.agent summary i { display: inline-block; width: 9px; height: 9px; margin: 0 9px 1px 4px; border-radius: 50%; background: #69718f; }
-.agent summary i[data-on] { background: var(--teal); }
-.agent p { margin-top: 10px; max-width: 75ch; }
-.agent ul { padding-left: 18px; }
+.agent { width: min(640px, 100% - 28px); max-height: calc(100dvh - 40px); margin: auto; padding: 24px; overflow-y: auto; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
+.agent::backdrop { background: #05070dcc; }
+.agent form[method] { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.agent h2, .agent h3, .agent summary { color: var(--text); }
+.agent h3 { font-size: 1.05rem; }
+.agent p { margin-top: 8px; }
+.agent p:empty { display: none; }
+.agent p[role='alert'] { color: var(--text); }
+.agent ol, .agent ul { padding-left: 20px; }
+.agent ol li { margin-top: 20px; }
+.agent label { display: block; margin-top: 12px; }
+.agent summary { margin-top: 20px; cursor: pointer; font-weight: 600; }
+.copy { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.copy code, .copy input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--ink); color: var(--text); }
+.copy button { flex: none; }
+.agent-button i { width: 9px; height: 9px; border-radius: 50%; background: #69718f; }
+.agent-button[data-state='on'] i { background: var(--teal); }
 code { font-family: ui-monospace, monospace; font-size: .9em; color: #d5d2ff; overflow-wrap: anywhere; }
 
 @media (max-width: 900px) {
@@ -261,6 +272,7 @@ code { font-family: ui-monospace, monospace; font-size: .9em; color: #d5d2ff; ov
 }
 @media (max-width: 560px) {
   .site, main, .credits { width: calc(100% - 28px); }
+  .agent-button { display: none; } /* the bridge runs on a computer */
   .hud { gap: 8px; }
   .hud .energy { display: none; }
   .pads button { margin: 0 2px; }

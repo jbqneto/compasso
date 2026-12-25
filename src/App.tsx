@@ -5,6 +5,7 @@ import { LETTER_NAMES, type InstrumentId } from './core/music'
 import { Create } from './create/Create'
 import type { Locale } from './i18n/messages'
 import { Learn } from './learn/Learn'
+import { AgentDialog } from './ui/AgentDialog'
 
 function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
@@ -36,6 +37,7 @@ export function App() {
         <Choice<InstrumentId> label={m.instrument} value={instrument} options={[['piano', all.instruments.piano], ['guitar', all.instruments.guitar]]} onChange={(instrument) => setState({ instrument })} />
         <Choice label={m.noteNames} value={notation} options={[['solfege', firstThree(all.solfege)], ['letters', firstThree(LETTER_NAMES)]]} onChange={(notation) => setState({ notation })} />
         <Choice<Locale> label={m.language} value={locale} options={[['en', 'EN'], ['pt-BR', 'PT']]} onChange={(locale) => setState({ locale })} />
+        <AgentDialog />
         <p className="stats"><strong>{progress.streak}</strong> {m.days(progress.streak)} <strong>{progress.xp}</strong> xp</p>
       </header>
       <main key={`${view}-${instrument}`}>{view === 'learn' ? <Learn /> : <Create />}</main>

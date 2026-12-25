@@ -12,6 +12,7 @@ import { RhythmGame, type Target } from './rhythmGame'
 import { nearest } from './recordings'
 import { readSongFile, writeSongFile } from './songFile'
 import { currentSong, fromV1, getState } from './store'
+import { readCode } from '../bridge'
 import { openSharedSong } from '../sharedSong'
 import { errorText, messages } from '../i18n/messages'
 
@@ -163,5 +164,16 @@ describe('shared link', () => {
     expect(writeSongFile(currentSong())).toEqual(file)
     expect(getState().songs).toHaveLength(before + 1)
     expect(location.hash).toBe('')
+  })
+})
+
+describe('agent code', () => {
+  const code = (server: string) => btoa(JSON.stringify({ server, token: 'abc' }))
+
+  it('only accepts a bridge on this computer', () => {
+    expect(readCode(` ${code('ws://localhost:4797')}\n`)).toEqual({ server: 'ws://localhost:4797', token: 'abc' })
+    expect(readCode(code('ws://localhost:4797@evil.example'))).toBeUndefined()
+    expect(readCode(code('wss://evil.example'))).toBeUndefined()
+    expect(readCode('hello')).toBeUndefined()
   })
 })

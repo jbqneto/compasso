@@ -148,6 +148,11 @@ async function explain(tool: Tool, input: Record<string, unknown>) {
   }
 }
 
+export function callTool(name: string, input: Record<string, unknown>) {
+  const tool = tools.find((t) => t.name === name)
+  return tool ? explain(tool, input) : `Error, there is no tool called "${name}".`
+}
+
 export const agentReady = !!document.modelContext
 
 export async function registerTools() {
