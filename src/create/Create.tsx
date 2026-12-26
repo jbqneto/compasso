@@ -3,7 +3,7 @@ import { player } from '../core/audio'
 import { addNotes, addSong, changeSong, moveToInstrument, playSong, removeSong, selectSong, stopSong } from '../core/commands'
 import { createSong, LIMITS, newId, type Note } from '../core/music'
 import { readMusicXml } from '../core/musicXml'
-import { readSongFile, writeSongFile } from '../core/songFile'
+import { readSongFile } from '../core/songFile'
 import { AppError, errorText } from '../i18n/messages'
 import { currentSong, undo, useMessages, useNoteNames, useStore } from '../core/store'
 import { instruments } from '../instruments'
@@ -13,6 +13,7 @@ import { useLiveNotes } from '../instruments/useLiveNotes'
 import { Practice } from '../learn/Learn'
 import { Icon } from '../ui/Icon'
 import { KeyHint } from '../ui/KeyHint'
+import { DownloadMenu } from './DownloadMenu'
 import { Roll } from './Roll'
 
 const GRID = 0.25
@@ -138,13 +139,6 @@ export function Create() {
     }
   }
 
-  function exportFile() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(writeSongFile(song), null, 2)], { type: 'application/json' }))
-    const link = Object.assign(document.createElement('a'), { href: url, download: `${song.title.replace(/[^\p{L}\p{N} _-]/gu, '')}.json` })
-    link.click()
-    URL.revokeObjectURL(url)
-  }
-
   if (practicing) return <Practice song={song} onClose={() => setPracticing(false)} />
 
   return (
@@ -167,7 +161,7 @@ export function Create() {
           <Icon name="file" />
           <input type="file" accept=".musicxml,.xml,.mxl,.json" aria-label={m.import} onChange={(e) => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = '' }} />
         </label>
-        <button className="icon-button" onClick={exportFile} disabled={!song.notes.length} aria-label={m.save} title={m.save}><Icon name="save" /></button>
+        <DownloadMenu song={song} />
         <button className="icon-button" onClick={undo} aria-label={m.undo} title={`${m.undo} (Ctrl+Z)`}><Icon name="undo" /></button>
         <button className="icon-button" onClick={() => { removeSong(); setMessage(m.removed) }} aria-label={m.remove} title={m.remove}><Icon name="trash" /></button>
       </div>

@@ -84,11 +84,18 @@ export const en = {
     compensate: 'Compensate and play again', next: 'Continue', retry: 'Try again', again: 'Play again', back: 'Back to the path',
   },
   create: {
-    songTitle: 'Song title', open: 'Open another song', add: 'New song', import: 'Import MusicXML or .json', save: 'Save to file',
+    songTitle: 'Song title', open: 'Open another song', add: 'New song', import: 'Import MusicXML or .json',
     undo: 'Undo', remove: 'Delete song', removed: 'Song deleted. Use undo to bring it back.',
     play: 'Play', stop: 'Stop', record: 'Record', recording: 'Recording',
     meter: 'meter', beats: (n: number) => (n === 1 ? '1 beat' : `${n} beats`),
     moveAll: (instrument: string) => `Move everything to ${instrument}`, practice: 'Practice on the highway',
+  },
+  download: {
+    title: 'Download song', working: 'Creating the audio…',
+    mp3: 'Light audio, to listen anywhere or send to someone.',
+    wav: 'Uncompressed audio, to use in editors. A much larger file.',
+    json: 'Project, to import here again and keep editing.',
+    failed: 'Could not create the audio. Check your connection and try again.',
   },
   roll: {
     label: 'Note editor', grid: 'grid', steps: ['1 beat', '½ beat', '¼ beat'], rowChord: 'row chord', chords: 'chords',

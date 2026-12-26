@@ -11,16 +11,21 @@ const buffers = new Map<string, AudioBuffer>()
 function audio(): AudioContext {
   if (context) return context
   context = new AudioContext({ latencyHint: 'interactive' })
+  output = mixer(context)
+  return context
+}
+
+/** Room and volume, the same for the speakers and for the audio file. Returns where the notes connect. */
+function mixer(context: BaseAudioContext): AudioNode {
   const compressor = new DynamicsCompressorNode(context, { threshold: -16, ratio: 5, release: 0.2 })
   const room = new ConvolverNode(context, { buffer: roomImpulse(context) })
   const master = new GainNode(context, { gain: 0.8 })
   master.connect(compressor).connect(context.destination)
   master.connect(room).connect(new GainNode(context, { gain: 0.22 })).connect(compressor)
-  output = master
-  return context
+  return master
 }
 
-function roomImpulse(ctx: AudioContext): AudioBuffer {
+function roomImpulse(ctx: BaseAudioContext): AudioBuffer {
   const length = Math.floor(ctx.sampleRate * 1.3)
   const buffer = ctx.createBuffer(2, length, ctx.sampleRate)
   for (let channel = 0; channel < 2; channel++) {
@@ -63,14 +68,13 @@ export async function prepare(notes: Pick<Note, 'instrument' | 'pitch' | 'chord'
     for (const pitch of instruments[instrument].voicing(press)) if (!recordingFor(instrument, pitch)) bufferFor(instrument, pitch)
 }
 
-export function playPitch(id: InstrumentId, pitch: number, when = now(), duration = Infinity, volume = 0.6, velocity = 1): Stop {
-  const ctx = audio()
+export function playPitch(id: InstrumentId, pitch: number, when = now(), duration = Infinity, volume = 0.6, velocity = 1, ctx: BaseAudioContext = audio(), to = output): Stop {
   const recording = recordingFor(id, pitch)
   const source = new AudioBufferSourceNode(ctx, { buffer: recording?.buffer ?? bufferFor(id, pitch), playbackRate: recording?.rate ?? 1 })
   const gain = new GainNode(ctx, { gain: volume })
   // A softer touch is also darker, not only quieter.
   const tone = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: Math.min(18000, 700 * 26 ** velocity * (1 + pitch / 128)) })
-  source.connect(tone).connect(gain).connect(output)
+  source.connect(tone).connect(gain).connect(to)
   source.start(when)
   const release = (at: number) => {
     gain.gain.setTargetAtTime(0, at, instruments[id].release)
@@ -88,11 +92,11 @@ export function playPitch(id: InstrumentId, pitch: number, when = now(), duratio
 }
 
 /** Plays a note or a chord the way each instrument does (the guitar strums lightly). */
-export function playNote(note: Pick<Note, 'instrument' | 'pitch' | 'chord'>, when = now(), duration = Infinity, volume = 0.6, velocity = 1): Stop {
+export function playNote(note: Pick<Note, 'instrument' | 'pitch' | 'chord'>, when = now(), duration = Infinity, volume = 0.6, velocity = 1, ctx: BaseAudioContext = audio(), to = output): Stop {
   const { voicing, strum } = instruments[note.instrument]
   const pitches = voicing(note)
   const level = volume / Math.sqrt(pitches.length)
-  const stops = pitches.map((pitch, i) => playPitch(note.instrument, pitch, when + i * strum, duration, level, velocity))
+  const stops = pitches.map((pitch, i) => playPitch(note.instrument, pitch, when + i * strum, duration, level, velocity, ctx, to))
   return () => stops.forEach((stop) => stop())
 }
 
@@ -142,6 +146,33 @@ export const clickEvents = (from: number, to: number, startAt: number, secondsPe
     const time = startAt + beat * secondsPerBeat
     return { time, start: () => click(time, beat % beatsPerBar === 0) }
   })
+
+/** The whole song as heard on play, computed at once instead of in real time. */
+export async function renderSong(song: Song): Promise<AudioBuffer> {
+  await prepare(song.notes)
+  const secondsPerBeat = 60 / song.bpm
+  const rate = 44100
+  // The last note still fades and echoes in the room.
+  // shortcut: the whole song stays in memory (about 20 MB per minute), render it in pieces if songs get close to an hour.
+  const offline = new OfflineAudioContext(2, Math.ceil((endOf(song.notes) * secondsPerBeat + 2.5) * rate), rate)
+  const to = mixer(offline)
+  const add = (from: number, until: number) => {
+    for (const note of song.notes) {
+      const time = note.start * secondsPerBeat
+      if (time >= from && time < until) playNote(note, time, note.duration * secondsPerBeat, undefined, undefined, offline, to)
+    }
+  }
+  // Every connected note costs time from the first second on, so they join shortly before they sound.
+  // Firefox cannot pause an offline context: there they all join at the start, which is slower.
+  const step = 'suspend' in offline ? 2 : Infinity
+  add(0, step)
+  for (let at = step; at < offline.length / rate; at += step)
+    void offline.suspend(at - 0.1).then(() => {
+      add(at, at + step)
+      return offline.resume()
+    })
+  return offline.startRendering()
+}
 
 /** Playback of the open song. Only one plays at a time. */
 class Player {

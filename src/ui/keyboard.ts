@@ -26,7 +26,7 @@ export function useKeyboard() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
-      const dialog = document.querySelector<HTMLElement>('dialog[open]')
+      const dialog = document.querySelector<HTMLElement>('dialog[open], :popover-open')
       const root = dialog ?? document
       const focused = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
       const main = () => root.querySelector<HTMLElement>(dialog ? 'button' : 'main .primary:enabled')

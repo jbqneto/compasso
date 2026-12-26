@@ -7,6 +7,7 @@ import { CHORD_FINGERS, startingHand } from '../learn/fingers'
 import { lessons, lessonSong } from '../learn/lessons'
 import { addSong } from './commands'
 import { endOf, parsePitch } from './music'
+import { encodeWav, toInt16 } from './audioFile'
 import { readMusicXml } from './musicXml'
 import { parseNotation, writeNotation } from './notation'
 import { RhythmGame, type Target } from './rhythmGame'
@@ -237,4 +238,14 @@ describe('arrow keys', () => {
   it('stays when there is nothing on that side', () => {
     expect(nearestBox(box(0, 0), boxes, [0, -1])).toBe(-1)
   })
+})
+
+it('flattens peaks above the limit instead of wrapping them around', () => {
+  expect([...toInt16(new Float32Array([0, 1.5, -1.5]))]).toEqual([0, 32767, -32767])
+})
+
+it('writes a WAV header that matches the samples', () => {
+  const wav = encodeWav({ sampleRate: 44100, getChannelData: () => new Float32Array(10) })
+  expect(wav.size).toBe(44 + 10 * 2 * 2)
+  expect(wav.type).toBe('audio/wav')
 })

@@ -348,6 +348,14 @@ div.ghost { width: min(430px, 100%); }
 .block[data-other] { opacity: .34; pointer-events: none; }
 .block[data-draft] { opacity: .7; }
 .playhead { position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: 2px; background: #fff; pointer-events: none; }
+.download-menu { position: absolute; inset: auto; width: min(340px, 100% - 28px); margin: 0; padding: 8px; border: 0; border-radius: 18px; background: var(--panel); color: var(--soft); box-shadow: 0 14px 34px rgba(0, 0, 0, .4); --focus: var(--amber); }
+.download-menu button { display: grid; grid-template-columns: 58px 1fr; align-items: baseline; width: 100%; padding: 12px; border-radius: 12px; text-align: left; font-size: .92rem; line-height: 1.4; }
+.download-menu button:hover { background: var(--panel-2); }
+.download-menu button[aria-disabled=true] { cursor: progress; }
+.download-menu button:focus-visible { outline-offset: -3px; }
+.download-menu strong { color: var(--cream); font-size: 1.05rem; }
+.download-menu p { padding: 8px 12px; color: var(--cream); }
+.download-menu p:empty { display: none; }
 .agent { width: min(640px, 100% - 28px); max-height: calc(100dvh - 40px); margin: auto; padding: 24px; overflow-y: auto; border-radius: 18px; border: 0; background: var(--panel); color: var(--soft); --focus: var(--amber); }
 .agent::backdrop { background: color-mix(in srgb, var(--deep) 80%, transparent); }
 .agent .secondary, .agent .icon-button { background: var(--panel-2); }

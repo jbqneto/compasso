@@ -85,11 +85,18 @@ export const ptBR: Messages = {
     compensate: 'Compensar e tocar de novo', next: 'Continuar', retry: 'Tentar de novo', again: 'Tocar de novo', back: 'Voltar à trilha',
   },
   create: {
-    songTitle: 'Título da música', open: 'Abrir outra música', add: 'Nova música', import: 'Importar MusicXML ou .json', save: 'Salvar em arquivo',
+    songTitle: 'Título da música', open: 'Abrir outra música', add: 'Nova música', import: 'Importar MusicXML ou .json',
     undo: 'Desfazer', remove: 'Apagar música', removed: 'Música apagada. Use desfazer para trazê-la de volta.',
     play: 'Tocar', stop: 'Parar', record: 'Gravar', recording: 'Gravando',
     meter: 'compasso', beats: (n) => (n === 1 ? '1 tempo' : `${n} tempos`),
     moveAll: (instrument) => `Passar tudo para ${instrument}`, practice: 'Treinar na pista',
+  },
+  download: {
+    title: 'Baixar música', working: 'Gerando o áudio…',
+    mp3: 'Áudio leve, para ouvir em qualquer lugar ou mandar para alguém.',
+    wav: 'Áudio sem compressão, para usar em editores. Arquivo bem maior.',
+    json: 'Projeto, para importar aqui de novo e continuar editando.',
+    failed: 'Não deu para gerar o áudio. Confira sua internet e tente de novo.',
   },
   roll: {
     label: 'Editor de notas', grid: 'grade', steps: ['1 tempo', '½ tempo', '¼ de tempo'], rowChord: 'acorde da faixa', chords: 'acordes',

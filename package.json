@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource/dela-gothic-one": "^5.3.1",
     "react": "^19.3.1",

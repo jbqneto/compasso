@@ -69,6 +69,10 @@ The bridge from npm listens on port 4797 on every network interface, protected b
 
 The site trims the leading silence and evens out the volume. The credits in the footer are required by the licenses. If the recordings do not load, a synthesized sound takes over.
 
+## Downloading
+
+The download button of the editor offers the audio (`.mp3` or `.wav`) and the project (`.json`). The audio goes through the same path as playback, in an `OfflineAudioContext`, and is encoded in the browser, the MP3 by [lamejs](https://github.com/shijinyu/lamejs) (LGPL-3.0), which is only loaded at that moment.
+
 ## Keyboard only
 
 Everything works without a mouse, with the same keys on every screen, written on the buttons (`src/ui/keyboard.ts`, `src/instruments/useKeys.ts`):
